@@ -184,4 +184,6 @@ export interface Pickup {
   timer: number;
   /** Seconds since it appeared (pop-in animation). */
   age: number;
+  /** Id of the character who just dropped it: they won't auto-grab it back until they step off it. */
+  noAutoFor?: number;
 }

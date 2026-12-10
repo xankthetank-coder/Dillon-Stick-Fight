@@ -423,6 +423,12 @@ export const PICKUP = {
   weaponRespawn: 20,
   /** Dropped weapons disappear after this long so the floor doesn't clutter. */
   droppedLifetime: 35,
+  /**
+   * Walking over a better weapon swaps it in automatically (players and bots). "Better" means a higher
+   * tier, or the same tier when your weapon's ammo/fuel is below `lowAmmoFrac` and the floor one has more.
+   */
+  autoUpgrade: true,
+  lowAmmoFrac: 0.2,
 } as const;
 
 export const HEALTH_KIT = {

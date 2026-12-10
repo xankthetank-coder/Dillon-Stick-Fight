@@ -4,6 +4,18 @@ import type { Rng } from './rng';
 import type { World } from './world';
 
 /** A fresh, full weapon. */
+/**
+ * Pure: is `candidate` better than `current`? A higher tier always is. The same tier is when the current
+ * weapon is nearly empty (below PICKUP.lowAmmoFrac of its max) and the candidate holds more.
+ */
+export function isBetterWeapon(candidate: WeaponInstance, current: WeaponInstance): boolean {
+  const a = weaponDef(candidate.id);
+  const b = weaponDef(current.id);
+  if (a.tier !== b.tier) return a.tier > b.tier;
+  if (b.maxAmmo === undefined || !Number.isFinite(current.ammo)) return false;
+  return current.ammo < b.maxAmmo * PICKUP.lowAmmoFrac && candidate.ammo > current.ammo;
+}
+
 export function makeWeapon(id: WeaponId): WeaponInstance {
   const def = weaponDef(id);
   return { id, ammo: def.maxAmmo ?? Infinity };
@@ -88,7 +100,8 @@ export class PickupManager {
     return rollWeaponForSpawn(this.world.rng, s.tiers, this.world.tierWeights);
   }
 
-  drop(weapon: WeaponInstance, x: number, y: number) {
+  /** Drops a weapon on the floor. `droppedBy` won't auto-grab it back until they step away from it. */
+  drop(weapon: WeaponInstance, x: number, y: number, droppedBy?: number) {
     // Reuse an old dropped slot if possible.
     let p = this.items.find((it) => it.spawnIndex === -1 && it.kind === 'weapon' && !it.active);
     if (!p) {
@@ -101,6 +114,7 @@ export class PickupManager {
     p.active = true;
     p.timer = PICKUP.droppedLifetime;
     p.age = 0;
+    p.noAutoFor = droppedBy;
   }
 
   update(dt: number) {
@@ -149,12 +163,32 @@ export class PickupManager {
     this.world.onPickup(c);
   }
 
-  /** Unarmed characters grab a weapon just by walking over it. */
+  /**
+   * Walking over a weapon picks it up automatically when your hands are empty, or swaps it in when it's
+   * better than what you hold (see PICKUP.autoUpgrade). A weapon you just dropped is skipped until you
+   * step off it, so a deliberate swap to a weaker weapon sticks.
+   */
   tryAutoPickup(c: Character): boolean {
-    if (c.weapon || !c.alive) return false;
-    const p = this.weaponUnder(c);
-    if (!p) return false;
-    this.take(c, p);
+    if (!c.alive) return false;
+    const reach = (PICKUP.radius + c.radius * 0.5) ** 2;
+    let best: Pickup | null = null;
+    let bestD = Infinity;
+    for (const p of this.items) {
+      if (p.kind !== 'weapon') continue;
+      const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+      if (p.noAutoFor === c.id) {
+        if (d > reach) p.noAutoFor = undefined; // stepped off: it's fair game again
+        continue;
+      }
+      if (!p.active || !p.weapon || d >= reach || d >= bestD) continue;
+      if (c.weapon && !(PICKUP.autoUpgrade && isBetterWeapon(p.weapon, c.weapon))) continue;
+      best = p;
+      bestD = d;
+    }
+    if (!best) return false;
+    const old = c.weapon;
+    this.take(c, best);
+    if (old) this.drop(old, c.x, c.y, c.id);
     return true;
   }
 
@@ -165,7 +199,7 @@ export class PickupManager {
     if (!p) return false;
     const old = c.weapon;
     this.take(c, p);
-    if (old) this.drop(old, c.x, c.y);
+    if (old) this.drop(old, c.x, c.y, c.id);
     return true;
   }
 }

@@ -289,3 +289,25 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - Resizing ignores the bogus near-zero window sizes some phones report mid-rotation, and re-checks the size
   a few times after rotating or returning to the tab.
 - New e2e test: startup with a pre-lost WebGL context falls back to Canvas without errors.
+
+## Fixes and features after launch (review branch)
+
+- **Blocked doorways fixed.** Four doorways had furniture in or against them, leaving gaps narrower
+  than a character:
+  - Maple Street: the bathroom sink, under the hallway door.
+  - Birch Lane: a workshop shelf by the kitchen door, the gym's weight rack by the courtyard door, and a
+    great-room cabinet in front of the east patio door.
+
+  The furniture is moved clear. A new map test finds every doorway from the map data and checks that a
+  character-sized circle can walk straight through it, so this can't come back unnoticed. The
+  pathfinding grid's clearance is raised from 14 to 16 (the character radius), so bots stop planning
+  routes through gaps they can't fit.
+- **Better weapons swap in automatically.** Walking over a weapon of a higher tier swaps it in and drops
+  yours. A weapon of the same tier also swaps in when yours is below 20% ammo or fuel and the floor one
+  has more. Bots follow the same rule. A weapon you just dropped isn't grabbed back until you step off it,
+  so deliberately swapping to a weaker weapon with Swap/E sticks.
+
+### Decisions
+- "Better" is judged by tier, the same scale the spawn system uses for riskier rooms. Within a tier,
+  weapons are different rather than better (e.g. shotgun vs. crossbow), so the game doesn't decide for
+  you unless yours is nearly empty.

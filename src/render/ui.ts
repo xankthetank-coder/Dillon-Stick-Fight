@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { INPUT } from '../config/game';
 import { getDpr } from './display';
+import { audio } from '../audio/engine';
+import { playUi } from '../audio/sfx';
 
 export const FONT = '"Trebuchet MS", "Segoe UI", Roboto, system-ui, sans-serif';
 export const COLORS = {
@@ -83,6 +85,7 @@ export function makeButton(
     if (!enabled || !down) return;
     down = false;
     paint(false);
+    playUi(audio(), 'ui', 0.55);
     onClick();
   });
   c.setLabel = (t: string) => txt.setText(t);

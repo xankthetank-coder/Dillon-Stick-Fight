@@ -6,10 +6,13 @@ import { safeAreaGamePx } from '../render/display';
 import type { RoundSummary } from '../sim/round';
 import type { RunStats } from '../stats/runStats';
 import { commitRun } from '../stats/lifetime';
+import { audio } from '../audio/engine';
+import { playUi } from '../audio/sfx';
 
 export interface RoundClearData {
   summary: RoundSummary;
   run: RunStats;
+  stung?: boolean;
 }
 
 export class RoundClearScene extends Phaser.Scene {
@@ -21,6 +24,10 @@ export class RoundClearScene extends Phaser.Scene {
     const { width: w, height: h } = this.scale;
     const safe = safeAreaGamePx();
     const s = data.summary;
+    if (!data.stung) {
+      data.stung = true;
+      playUi(audio(), 'roundClear', 0.9);
+    }
     this.cameras.main.setBackgroundColor(COLORS.bg);
     const title = this.add.text(w / 2, safe.top + px(40), `ROUND ${s.round} CLEAR!`, textStyle(36, COLORS.accentText)).setOrigin(0.5);
     title.setStroke('#000', px(6));

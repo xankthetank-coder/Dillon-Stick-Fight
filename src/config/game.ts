@@ -117,3 +117,48 @@ export const AI = {
   rangeBandMax: 1.25,
   botRespawnDelay: 3,
 } as const;
+
+/** Feel: hitstop, shake, vibration and the hurt vignette. */
+export const JUICE = {
+  /** Hitstop (freeze-frame) only for hits the player deals or takes; capped. */
+  maxHitstop: 0.12,
+  killHitstopBonus: 0.03,
+  /** Camera shake duration (ms) and intensity per 1.0 of a weapon's `shake`. */
+  hitShakeMs: 140,
+  hitShakeIntensity: 0.006,
+  hurtShakeIntensity: 0.008,
+  explosionShakeMs: 320,
+  explosionShakeIntensity: 0.014,
+  explosionShakeFalloff: 900,
+  /** Red screen-edge flash when the player is hurt. */
+  hurtVignetteTime: 0.35,
+  /** navigator.vibrate patterns in ms (only when the Vibration setting is on). */
+  vibrate: { hurt: 35, kill: 18, explosion: 70, death: [80, 40, 160] as number[] },
+} as const;
+
+export const AUDIO = {
+  /** Sounds fade out linearly (with a curve) to silence at this distance from the player. */
+  hearingRange: 1150,
+  /** Distance at which a sound is panned fully to one side. */
+  panDistance: 520,
+  /** Hard cap on simultaneous one-shot voices; extra sounds are dropped. */
+  maxVoices: 26,
+  /** Max running chainsaw/flamethrower loops (the nearest win). */
+  maxLoops: 3,
+  /** Player footstep every N px walked; bots' footsteps are only heard within botFootstepRange. */
+  footstepStride: 46,
+  botFootstepRange: 320,
+  /** Minimum seconds between repeats of the same sound id (prevents machine-gun stacking). */
+  minRepeat: { footstep: 0.05, hit: 0.03, impact: 0.04, shot: 0.025, swing: 0.03, burn: 0.15 } as Record<string, number>,
+} as const;
+
+/** Screen-edge arrows pointing at things you heard but can't see. */
+export const SOUND_INDICATORS = {
+  duration: 1.3,
+  maxActive: 10,
+  /** Ignore sounds closer than this (you're basically on top of them). */
+  minDistance: 60,
+  /** Inset from the screen edge, CSS px. */
+  edgeInset: 34,
+  colors: { attack: 0xff5a4f, shot: 0xffa53a, pickup: 0xffd447, explosion: 0xff8a3a, step: 0xcfd6e6 } as Record<string, number>,
+} as const;

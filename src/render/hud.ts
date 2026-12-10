@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { JUICE } from '../config/game';
 import { TIER_COLORS, weaponDef } from '../config/weapons';
 import type { Character } from '../sim/entities';
 import type { Insets } from './display';
@@ -29,6 +30,8 @@ export class Hud {
   private roundText: Phaser.GameObjects.Text;
   private feed: Array<{ row: Phaser.GameObjects.Container; killer: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; victim: Phaser.GameObjects.Text; ttl: number }> = [];
   private feedAnchor = { x: 0, y: 0 };
+  private vignette: Phaser.GameObjects.Image;
+  private hurtT = 0;
 
   constructor(
     private scene: Phaser.Scene,
@@ -60,6 +63,8 @@ export class Hud {
       this.feed.push({ row, killer, icon, victim, ttl: 0 });
       layer.add(row);
     }
+    this.vignette = scene.add.image(0, 0, 'vignette').setOrigin(0).setAlpha(0).setVisible(false);
+    layer.add(this.vignette);
     this.bannerText = scene.add.text(0, 0, '', textStyle(54, COLORS.accentText)).setOrigin(0.5).setVisible(false);
     this.bannerText.setStroke('#000', px(8));
     layer.add([this.roundText, this.bannerText, this.bars, this.hpText, this.weaponIcon, this.weaponText, this.ammoText, this.pauseBtn, this.swapBtn, this.roomText]);
@@ -152,8 +157,18 @@ export class Hud {
     if (label !== null) this.swapBtn.setLabel(label);
   }
 
+  /** Red edge flash; `strength` 0..1 scales with the damage taken. */
+  hurt(strength: number) {
+    this.hurtT = Math.max(this.hurtT, JUICE.hurtVignetteTime * (0.5 + 0.5 * Math.min(1, strength)));
+  }
+
   update(player: Character, dt: number) {
     this.layoutFeed(dt);
+    if (this.hurtT > 0) this.hurtT = Math.max(0, this.hurtT - dt);
+    // Low HP keeps a faint pulse going.
+    const low = player.alive && player.hp / player.maxHp < 0.3 ? 0.18 + 0.1 * Math.sin(this.scene.time.now / 160) : 0;
+    const va = Math.max(low, this.hurtT / JUICE.hurtVignetteTime);
+    this.vignette.setVisible(va > 0.01).setAlpha(va).setDisplaySize(this.screen.w, this.screen.h);
     const { x, y } = this.origin;
     const g = this.bars;
     g.clear();

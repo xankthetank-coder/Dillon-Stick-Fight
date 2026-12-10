@@ -21,4 +21,19 @@ export function generateSharedTextures(scene: Phaser.Scene) {
       tex.refresh();
     }
   }
+  // Red screen-edge vignette for the "you got hurt" flash (stretched to the screen).
+  if (!scene.textures.exists('vignette')) {
+    const size = 256;
+    const tex = scene.textures.createCanvas('vignette', size, size);
+    if (tex) {
+      const ctx = tex.getContext();
+      const grd = ctx.createRadialGradient(size / 2, size / 2, size * 0.28, size / 2, size / 2, size * 0.72);
+      grd.addColorStop(0, 'rgba(255,40,30,0)');
+      grd.addColorStop(0.6, 'rgba(255,40,30,0.35)');
+      grd.addColorStop(1, 'rgba(200,0,0,0.85)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, size, size);
+      tex.refresh();
+    }
+  }
 }

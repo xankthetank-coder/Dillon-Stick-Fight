@@ -187,3 +187,41 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - Volume is stepped in 10% increments with large arrow buttons instead of a slider, which is easier to hit
   accurately with a thumb.
 - Reset stats keeps your settings and last-used name.
+
+## Milestone 8 — Juice and audio
+
+- **Synthesized audio** (`src/audio/`): every sound is built live from oscillators and filtered noise, with no
+  sample files.
+  - Footsteps (yours, and nearby bots' so you can hear someone creeping up), light and heavy swings, flesh,
+    blade and frying-pan "bonk" hits.
+  - A distinct sound per gun: pistol, SMG, shotgun with pump clack, pneumatic nail gun, crossbow twang.
+  - Grenade launch "thoomp", wall ticks, and a long rumbling explosion.
+  - Looping chainsaw and flamethrower roars, burn sizzle, pickup blips, health jingle, deaths, empty-weapon
+    click.
+  - Countdown beeps, FIGHT sting, multi-kill blips, Round Clear fanfare, Game Over phrase, and menu button
+    clicks.
+- Sounds are positioned: volume falls off with distance and stereo pan follows left/right offset from you. A
+  compressor keeps big fights from clipping, voices are capped (26), repeats are rate-limited, and only the 3
+  nearest weapon loops run.
+- The AudioContext is created and resumed on the first tap, click or key press (iOS-safe). It suspends when the
+  tab is hidden. Master and SFX volume from Settings apply live.
+- **Sound indicators**: hearing someone you can't see puts a colored chevron at the screen edge pointing at
+  them. Red is an attack, orange a shot, yellow a pickup, and a big chevron an explosion. The arrow keeps
+  pointing at the source as you move, then fades. How far each sound carries uses the weapon's noise radius, so
+  knives stay sneaky while shotguns announce themselves.
+- **Feel**:
+  - Hitstop (freeze-frame) on hits you deal or take, sized per weapon, with a little extra on kills.
+  - Per-weapon camera shake on your hits and when you get hurt, plus distance-scaled explosion shake (all behind
+    the Screen shake setting).
+  - A red screen-edge flash when you take damage and a faint pulse at low HP.
+  - Vibration on getting hurt, kills, nearby explosions and death (Vibration setting; Android browsers).
+- Smoke test now also opens and closes every menu and checks audio unlocked on the first tap. Unit tests
+  cover distance falloff, panning, rate limiting and edge-indicator placement.
+
+### Decisions
+- Hitstop and the stronger shakes only happen for hits involving you. Freezing the screen for distant bot
+  fights would feel like lag.
+- Indicators show for any unseen source, even if it's technically on screen in the dark, because "dark" means
+  you can't see it.
+- Footsteps of bots within ~320px are audible, which rewards listening without making stealth impossible.
+- Flamethrower hits use a quiet sizzle instead of hit thumps, since the roar loop already carries the sound.

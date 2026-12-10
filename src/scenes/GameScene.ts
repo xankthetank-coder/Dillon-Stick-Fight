@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DISPLAY } from '../config/game';
+import { AUDIO, DISPLAY, JUICE, SOUND_INDICATORS } from '../config/game';
 import { ROUNDS, mapIdForRound } from '../config/rounds';
 import { SPAWNABLE_WEAPONS, WEAPONS } from '../config/weapons';
 import { InputManager } from '../input/inputManager';
@@ -16,6 +16,9 @@ import type { WeaponInstance } from '../sim/entities';
 import type { GameEvent } from '../sim/events';
 import { makeWeapon } from '../sim/pickups';
 import { commitRun } from '../stats/lifetime';
+import { GameAudio } from '../audio/gameAudio';
+import { SoundIndicators, type IndicatorKind } from '../render/soundIndicators';
+import { vibrate } from '../input/haptics';
 import { killCharacter } from '../sim/combat';
 import { createRoundWorld, type RoundRules } from '../sim/round';
 import type { PlayerCommand, World } from '../sim/world';
@@ -54,6 +57,9 @@ export class GameScene extends Phaser.Scene {
   private slowMo = 0;
   private slowMoScale = 1;
   private endAction: (() => void) | null = null;
+  private gameAudio!: GameAudio;
+  private indicators!: SoundIndicators;
+  private hitstop = 0;
   private frameLights: Array<{ x: number; y: number; radius: number; intensity: number }> = [];
 
   constructor() {
@@ -93,6 +99,10 @@ export class GameScene extends Phaser.Scene {
 
     this.fog = new FogRenderer(this, this.uiLayer, this.map);
     this.inputs = new InputManager(this, this.uiLayer);
+    this.indicators = new SoundIndicators(this, this.uiLayer);
+    this.gameAudio = new GameAudio(this.world);
+    this.hitstop = 0;
+    this.events.on('pause', () => this.gameAudio.stopAll());
     this.hud = new Hud(this, this.uiLayer, {
       onPause: () => this.inputs.queuePause(),
       onSwap: () => this.inputs.queueSwap(),
@@ -169,6 +179,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cleanup() {
+    this.gameAudio.stopAll();
     this.scale.off('resize', this.layout, this);
     this.inputs.destroy();
     this.debug.destroy();
@@ -197,11 +208,53 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('Pause');
   }
 
+  private shake(ms: number, intensity: number) {
+    if (settings().get().screenShake && intensity > 0) this.cameras.main.shake(ms, intensity);
+  }
+
+  /** Screen-edge arrow for a sound made by someone the player can't currently see. */
+  private indicate(sourceId: number, x: number, y: number, kind: IndicatorKind, hearDist: number, size = 1) {
+    const w = this.world;
+    const p = w.player;
+    if (sourceId === p.id || !p.alive) return;
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < SOUND_INDICATORS.minDistance || d > hearDist) return;
+    const src = sourceId >= 0 ? w.charById(sourceId) : null;
+    const sx = src ? src.x : x;
+    const sy = src ? src.y : y;
+    if (w.isVisibleToPlayer(sx, sy, src ? src.radius : 0)) return;
+    this.indicators.add(sx, sy, kind, size);
+  }
+
   private handleEvent(e: GameEvent) {
     this.worldRenderer.effects.handle(e);
     this.tracker.consume(e, this.world.time);
+    this.gameAudio.handle(e);
     const w = this.world;
+    const pid = w.player.id;
     switch (e.type) {
+      case 'swing':
+        this.indicate(e.id, e.x, e.y, 'attack', Math.max(240, WEAPONS[e.weapon].noiseRadius));
+        break;
+      case 'shot':
+        this.indicate(e.id, e.x, e.y, 'shot', Math.max(300, WEAPONS[e.weapon].noiseRadius * 1.2));
+        break;
+      case 'pickup':
+        this.indicate(e.id, e.x, e.y, 'pickup', 520);
+        break;
+      case 'hit': {
+        if ((e.attackerId !== pid && e.targetId !== pid) || e.damage <= 0) break;
+        const def = WEAPONS[e.weapon];
+        if (e.weapon !== 'flamethrower') this.hitstop = Math.min(JUICE.maxHitstop, Math.max(this.hitstop, def.hitstop));
+        if (e.targetId === pid) {
+          this.hud.hurt(e.damage / 40);
+          this.shake(JUICE.hitShakeMs, JUICE.hurtShakeIntensity * Math.min(1.5, 0.4 + e.damage / 30));
+          vibrate(JUICE.vibrate.hurt);
+        } else {
+          this.shake(JUICE.hitShakeMs, JUICE.hitShakeIntensity * def.shake);
+        }
+        break;
+      }
       case 'activate':
         this.hud.banner('FIGHT!', '#ff5a4f', 0.8, 66);
         break;
@@ -214,6 +267,11 @@ export class GameScene extends Phaser.Scene {
       case 'death': {
         const victim = w.charById(e.id);
         const killer = w.charById(e.killerId);
+        if (e.killerId === pid && e.id !== pid) {
+          this.hitstop = Math.min(JUICE.maxHitstop, this.hitstop + JUICE.killHitstopBonus);
+          vibrate(JUICE.vibrate.kill);
+        }
+        if (e.id === pid) vibrate(JUICE.vibrate.death);
         if (victim && victim.kind !== 'dummy') {
           const kName = killer ? (killer === victim ? '' : killer.name) : '';
           this.hud.addKill(kName, killer ? killer.color : 0xffffff, e.weapon, victim.name, victim.color);
@@ -221,11 +279,11 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'explosion': {
-        if (settings().get().screenShake) {
-          const d = Math.hypot(e.x - w.player.x, e.y - w.player.y);
-          const k = Math.max(0.25, 1 - d / 900);
-          this.cameras.main.shake(320, 0.014 * k);
-        }
+        const d = Math.hypot(e.x - w.player.x, e.y - w.player.y);
+        const k = Math.max(0.25, 1 - d / JUICE.explosionShakeFalloff);
+        this.shake(JUICE.explosionShakeMs, JUICE.explosionShakeIntensity * k);
+        if (d < e.radius * 2.5) vibrate(JUICE.vibrate.explosion);
+        this.indicate(-1, e.x, e.y, 'explosion', AUDIO.hearingRange, 1.4);
         break;
       }
       case 'roundClear':
@@ -269,7 +327,11 @@ export class GameScene extends Phaser.Scene {
         return;
       }
     }
-    const dt = realDt * scale;
+    let dt = realDt * scale;
+    if (this.hitstop > 0) {
+      this.hitstop -= realDt;
+      dt = 0; // freeze-frame: everything holds for a beat on big hits
+    }
     const p = this.world.player;
     const frame = this.inputs.read(p.x, p.y, this.cameras.main);
     if (frame.pausePressed) {
@@ -288,13 +350,20 @@ export class GameScene extends Phaser.Scene {
     else if (frame.moveX !== 0 || frame.moveY !== 0) cmd.aimAngle = Math.atan2(frame.moveY, frame.moveX);
     else cmd.aimAngle = null;
 
-    this.world.update(dt, cmd);
-    if (this.rules.phase === 'fight') this.tracker.addTime(dt);
-    for (const e of this.world.drainEvents()) this.handleEvent(e);
-    this.worldRenderer.effects.update(dt);
+    if (dt > 0) {
+      this.world.update(dt, cmd);
+      if (this.rules.phase === 'fight') this.tracker.addTime(dt);
+      for (const e of this.world.drainEvents()) this.handleEvent(e);
+      this.worldRenderer.effects.update(dt);
+      this.gameAudio.update();
+    }
 
     this.updateCamera();
-    this.cameras.main.preRender();
+    const cam = this.cameras.main;
+    cam.preRender();
+    const toScreen = (x: number, y: number) => ({ x: (x - cam.worldView.x) * cam.zoom, y: (y - cam.worldView.y) * cam.zoom });
+    const ps = toScreen(p.x, p.y);
+    this.indicators.update(realDt, ps.x, ps.y, toScreen, this.scale.width, this.scale.height, safeAreaGamePx());
     this.worldRenderer.seeAll = debugFlags.enabled && debugFlags.seeAll;
     this.worldRenderer.render(this.time.now / 1000);
     this.hud.update(p, realDt);

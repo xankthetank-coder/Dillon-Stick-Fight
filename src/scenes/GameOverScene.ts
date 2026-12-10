@@ -5,6 +5,8 @@ import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/u
 import { safeAreaGamePx } from '../render/display';
 import { accuracy, type RunStats } from '../stats/runStats';
 import { commitRun } from '../stats/lifetime';
+import { audio } from '../audio/engine';
+import { playUi } from '../audio/sfx';
 import { DEFAULT_NAME, insertScore, loadHighScores, loadLastName, qualifies, saveHighScores, saveLastName, scoreFromRun } from '../stats/highScores';
 import { isNameEntryOpen, promptName } from '../render/nameEntry';
 
@@ -28,6 +30,7 @@ export class GameOverScene extends Phaser.Scene {
     if (!data.committed) {
       data.committed = true;
       commitRun(r);
+      playUi(audio(), 'gameOver', 0.9);
       const list = loadHighScores();
       if (qualifies(list, scoreFromRun(DEFAULT_NAME, r))) data.entry = 'pending';
     }

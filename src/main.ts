@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_TITLE } from './config/game';
 import { getDpr } from './render/display';
+import { audio, installAudioUnlock } from './audio/engine';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -13,6 +14,7 @@ import { HighScoresScene } from './scenes/HighScoresScene';
 import { HowToPlayScene } from './scenes/HowToPlayScene';
 
 document.title = GAME_TITLE;
+installAudioUnlock();
 
 // Block browser gestures that fight with the game: scrolling, pinch/double-tap zoom, long-press menus.
 const prevent = (e: Event) => e.preventDefault();
@@ -74,6 +76,7 @@ window.addEventListener('orientationchange', scheduleFit);
 window.visualViewport?.addEventListener('resize', scheduleFit);
 
 (window as unknown as { __dsgGame?: Phaser.Game }).__dsgGame = game;
+(window as unknown as { __dsgAudio?: unknown }).__dsgAudio = audio(); // for tests/debugging
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

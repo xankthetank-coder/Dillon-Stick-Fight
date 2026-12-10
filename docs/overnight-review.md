@@ -70,3 +70,20 @@ Each entry was checked before pushing: unit tests, type check, production build,
   Pixel-sized phone; it disappears after picking up a weapon.
 - **Risk:** low. The settings are in `HINTS` in `src/config/game.ts`, if you want a different delay or run
   count.
+
+### 4. Gentle aim assist on touch — `59891ae`
+
+- **What:** when you aim with the right thumbstick, your aim bends slightly toward an enemy you can see if
+  they're within about 14° of where you're pointing and within 520px. It closes up to 55% of the gap for
+  someone nearly on target, fading to nothing at the edge of that 14° cone, so it nudges rather than snaps.
+- **What it never does:** pull toward enemies hidden in the dark; affect mouse aiming on desktop; aim at
+  someone you aren't already roughly pointing at.
+- **Setting:** Settings → "Aim assist (touch)", On by default. The Touch controls row now has a small
+  "Auto = sticks on touch screens" note under its label to make room.
+- **Why:** aiming precisely with a thumb on a small screen is the hardest part of twin-stick games on phones.
+- **How to try it:** play on your phone and aim roughly at a bot. Then turn it off in Settings and compare.
+- **Tested:** 6 unit tests for the aim math and the setting. In a Pixel-sized emulator, with the stick held
+  straight right and an enemy 8° off the line, the player faced 1.89° with assist on (exactly the designed
+  nudge) and 0.00° after switching it off through the Settings screen.
+- **Risk:** this is a gameplay-feel change, so it's the item most worth testing by hand. The strength,
+  cone and range are in `AIM_ASSIST` in `src/config/game.ts` if it feels too weak or too strong.

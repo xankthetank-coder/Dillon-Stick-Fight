@@ -15,7 +15,8 @@ import { WorldRenderer } from '../render/worldRenderer';
 import type { WeaponInstance } from '../sim/entities';
 import type { GameEvent } from '../sim/events';
 import { makeWeapon } from '../sim/pickups';
-import { commitRun } from '../stats/lifetime';
+import { commitRun, loadLifetime } from '../stats/lifetime';
+import { FirstWeaponHint, nearestWeapon, shouldShowFirstWeaponHint } from '../render/hints';
 import { GameAudio } from '../audio/gameAudio';
 import { SoundIndicators, type IndicatorKind } from '../render/soundIndicators';
 import { vibrate } from '../input/haptics';
@@ -46,6 +47,8 @@ export class GameScene extends Phaser.Scene {
   private inputs!: InputManager;
   private hud!: Hud;
   private debug!: DebugOverlay;
+  private hint!: FirstWeaponHint;
+  private lifetimeRuns = 0;
   private fog!: FogRenderer;
   private worldRenderer!: WorldRenderer;
   private camX = 0;
@@ -110,6 +113,8 @@ export class GameScene extends Phaser.Scene {
       onPause: () => this.inputs.queuePause(),
       onSwap: () => this.inputs.queueSwap(),
     });
+    this.hint = new FirstWeaponHint(this, this.worldLayer, this.uiLayer);
+    this.lifetimeRuns = loadLifetime().runs;
     this.debug = new DebugOverlay(this, this.worldLayer, this.uiLayer, this.debugActions());
 
     this.input.keyboard?.on('keydown-BACKTICK', () => this.debug.toggle());
@@ -182,6 +187,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cleanup() {
+    this.hint.destroy();
     this.gameAudio.stopAll();
     this.scale.off('resize', this.layout, this);
     this.inputs.destroy();
@@ -201,6 +207,7 @@ export class GameScene extends Phaser.Scene {
     this.fog.resize();
     const safe = safeAreaGamePx();
     this.hud.layout(w, h, safe);
+    this.hint.layout(w, safe.top);
     this.debug.layout(safe.left, safe.top);
   }
 
@@ -373,6 +380,14 @@ export class GameScene extends Phaser.Scene {
     this.indicators.update(realDt, ps.x, ps.y, toScreen, this.scale.width, this.scale.height, safeAreaGamePx());
     this.worldRenderer.seeAll = debugFlags.enabled && debugFlags.seeAll;
     this.worldRenderer.render(this.time.now / 1000);
+    const showHint = shouldShowFirstWeaponHint({
+      round: this.rules.round,
+      phase: this.rules.phase,
+      armed: p.weapon !== null,
+      elapsed: this.world.time,
+      lifetimeRuns: this.lifetimeRuns,
+    });
+    this.hint.update(realDt, showHint, p.x, p.y, showHint ? nearestWeapon(this.world.pickups.items, p.x, p.y) : null, this.time.now / 1000);
     this.hud.update(p, realDt);
     this.hud.setRound(this.rules.round, this.rules.playerKills, this.rules.killTarget);
     const cand = this.world.playerSwapCandidate();

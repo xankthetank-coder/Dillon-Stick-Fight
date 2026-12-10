@@ -197,3 +197,14 @@ export const UPDATES = {
   /** Scenes during which the banner is held back (it would cover the HUD and a refresh ends the run). */
   quietScenes: ['Game', 'Pause'] as string[],
 } as const;
+
+/** First-run help in round 1: an arrow to the nearest weapon and a tip, until the first pickup. */
+export const HINTS = {
+  /** Only for players with fewer completed/abandoned runs than this (lifetime stats). */
+  maxLifetimeRuns: 3,
+  /** Seconds into round 1 before the hint appears (let players look around first). */
+  delay: 3,
+  /** Distance of the orbiting arrow from the player's centre (world px; inside the awareness circle). */
+  arrowDistance: 40,
+  color: 0xffd447,
+} as const;

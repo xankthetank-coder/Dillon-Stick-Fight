@@ -187,3 +187,13 @@ export const SOUND_INDICATORS = {
   edgeInset: 34,
   colors: { attack: 0xff5a4f, shot: 0xffa53a, pickup: 0xffd447, explosion: 0xff8a3a, step: 0xcfd6e6 } as Record<string, number>,
 } as const;
+
+/** Checking for new deployed versions (service worker updates). */
+export const UPDATES = {
+  /** How often an open tab asks the server for a newer version. */
+  checkEveryMinutes: 30,
+  /** While a fight is on, the "update ready" banner waits; re-check this often (ms). */
+  retryMs: 2000,
+  /** Scenes during which the banner is held back (it would cover the HUD and a refresh ends the run). */
+  quietScenes: ['Game', 'Pause'] as string[],
+} as const;

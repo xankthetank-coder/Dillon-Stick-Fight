@@ -3,6 +3,7 @@ import { GAME_TITLE, PERF } from './config/game';
 import { getDpr } from './render/display';
 import { audio, installAudioUnlock } from './audio/engine';
 import { installErrorScreen, watchContextLoss, webglUsable } from './render/fatal';
+import { installUpdateWatcher } from './render/updateBanner';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -102,8 +103,11 @@ game.events.once(Phaser.Core.Events.READY, () => {
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      /* offline support is best-effort */
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((reg) => installUpdateWatcher(reg, () => game.scene.getScenes(true).map((s) => s.scene.key)))
+      .catch(() => {
+        /* offline support is best-effort */
+      });
   });
 }

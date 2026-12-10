@@ -25,24 +25,25 @@ test('boots to the title screen and starts a game', async ({ page }) => {
   await page.screenshot({ path: 'test-results/smoke-title.png' });
 
   // The menu screens open and close (second row of title buttons, then the Back button).
-  const rowY = Math.round(390 * 0.5 + 78);
+  // Taps land near each button's bottom-right corner, not its centre, so the whole button must be live.
+  const rowY = Math.round(390 * 0.5 + 78) + 18;
   for (const [x, key] of [
     [152, 'Stats'],
     [332, 'HighScores'],
     [512, 'HowToPlay'],
     [692, 'Settings'],
   ] as const) {
-    await page.touchscreen.tap(x, rowY);
+    await page.touchscreen.tap(x + 70, rowY);
     await page.waitForFunction(isActive, key, { timeout: 5_000 });
     await page.waitForTimeout(150);
-    await page.touchscreen.tap(66, 34);
+    await page.touchscreen.tap(66 + 40, 34 + 18);
     await page.waitForFunction(isActive, 'Title', { timeout: 5_000 });
     await page.waitForTimeout(150);
   }
 
-  // Tap "Play" (centre of the screen, first button).
+  // Tap "Play" (240x60 button in the centre of the screen), towards its bottom-right.
   const playY = Math.round(390 * 0.5);
-  await page.touchscreen.tap(422, playY);
+  await page.touchscreen.tap(422 + 105, playY + 24);
   await page.waitForFunction(isActive, 'Game', { timeout: 10_000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/smoke-game.png' });

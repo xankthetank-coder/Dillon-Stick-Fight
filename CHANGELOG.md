@@ -268,3 +268,11 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
   and flip-flopping quality mid-fight is worse than either level.
 - No manual graphics setting: auto quality covers it without adding another option to the Settings screen.
 - Gym benches reuse the workbench drawing, a deliberate shortcut, since they read fine at phone zoom.
+
+## Fix — full-size button hit areas
+
+- Menu and HUD buttons only responded in their top-left quarter. A Phaser container measures hit areas from
+  the top-left of its size box, but the buttons used a centred rectangle. The whole button is now tappable,
+  including the in-game Pause and Swap buttons; before, the uncovered part of Swap started the aim stick.
+- The smoke test now taps buttons near their bottom-right corners instead of their centres, so this can't
+  come back unnoticed.

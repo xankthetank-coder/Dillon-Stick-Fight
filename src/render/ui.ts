@@ -69,7 +69,9 @@ export function makeButton(
   };
   paint(false);
   c.setSize(w, h);
-  c.setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains);
+  // Container hit areas are measured from the top-left of its size box (its display origin is the centre),
+  // so the rectangle starts at 0,0, not -w/2,-h/2. A centred rectangle only covers the top-left quarter.
+  c.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
   if (c.input) c.input.cursor = 'pointer';
   let down = false;
   c.on('pointerdown', () => {

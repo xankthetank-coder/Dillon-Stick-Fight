@@ -11,6 +11,8 @@ import { FogRenderer } from '../render/lighting';
 import { WorldRenderer } from '../render/worldRenderer';
 import { World, type PlayerCommand } from '../sim/world';
 import { px } from '../render/ui';
+import { SPAWNABLE_WEAPONS, WEAPONS } from '../config/weapons';
+import { makeWeapon } from '../sim/pickups';
 
 export interface GameSceneData {
   round?: number;
@@ -31,6 +33,7 @@ export class GameScene extends Phaser.Scene {
   private camY = 0;
   private cmd: PlayerCommand = { moveX: 0, moveY: 0, aimAngle: null, aimDistance: 0, attack: false, swap: false };
   private lastMultiTouch = 0;
+  private debugWeaponIdx = 0;
 
   constructor() {
     super('Game');
@@ -38,7 +41,7 @@ export class GameScene extends Phaser.Scene {
 
   create(_data: GameSceneData) {
     this.map = loadMap(getMapDef('house1'));
-    this.world = new World({ map: this.map });
+    this.world = new World({ map: this.map, dummies: 2 });
 
     this.worldLayer = this.add.layer();
     this.uiLayer = this.add.layer();
@@ -61,7 +64,31 @@ export class GameScene extends Phaser.Scene {
       DebugOverlay.flagToggle('hitboxes', 'Hitbox'),
       DebugOverlay.flagToggle('vision', 'Vision'),
       DebugOverlay.flagToggle('seeAll', 'See all'),
+      DebugOverlay.flagToggle('invincible', 'God', () => (this.world.godMode = debugFlags.invincible)),
+      DebugOverlay.flagToggle('slowMo', 'Slow-mo'),
+      {
+        label: () => `Weapon: ${WEAPONS[SPAWNABLE_WEAPONS[this.debugWeaponIdx % SPAWNABLE_WEAPONS.length]].name}`,
+        onClick: () => this.debugWeaponIdx++,
+      },
+      {
+        label: () => 'Give weapon',
+        onClick: () => {
+          const id = SPAWNABLE_WEAPONS[this.debugWeaponIdx % SPAWNABLE_WEAPONS.length];
+          const p = this.world.player;
+          if (p.weapon) this.world.pickups.drop(p.weapon, p.x, p.y);
+          p.weapon = makeWeapon(id);
+          this.world.onPickup(p);
+        },
+      },
+      {
+        label: () => 'Add dummy',
+        onClick: () => {
+          const p = this.world.player;
+          this.world.addDummy(p.x + Math.cos(p.facing) * 70, p.y + Math.sin(p.facing) * 70);
+        },
+      },
     ]);
+    this.world.godMode = debugFlags.invincible;
 
     this.input.keyboard?.on('keydown-BACKTICK', () => this.debug.toggle());
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -87,6 +114,7 @@ export class GameScene extends Phaser.Scene {
     this.inputs.destroy();
     this.debug.destroy();
     this.fog.destroy();
+    this.worldRenderer.destroy();
   }
 
   private layout() {
@@ -132,10 +160,16 @@ export class GameScene extends Phaser.Scene {
     else cmd.aimAngle = null;
 
     this.world.update(dt, cmd);
+    for (const e of this.world.drainEvents()) this.worldRenderer.effects.handle(e);
+    this.worldRenderer.effects.update(dt);
 
     this.updateCamera();
     this.cameras.main.preRender();
-    this.worldRenderer.render();
+    this.worldRenderer.seeAll = debugFlags.enabled && debugFlags.seeAll;
+    this.worldRenderer.render(this.time.now / 1000);
+    this.hud.update(p, dt);
+    const cand = this.world.playerSwapCandidate();
+    this.hud.setSwap(cand && cand.weapon ? `Swap: ${WEAPONS[cand.weapon.id].name}` : null);
     this.fog.enabled = !(debugFlags.enabled && debugFlags.seeAll);
     this.fog.remember(this.world.vision);
     this.fog.render(this.cameras.main, [this.world.vision], []);

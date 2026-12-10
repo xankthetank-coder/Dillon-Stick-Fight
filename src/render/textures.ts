@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
+import { WEAPON_IDS } from '../config/weapons';
+import { bakeWeaponTextures } from './weaponArt';
 
 /** Procedurally generated textures shared by every scene (no image files). */
 export function generateSharedTextures(scene: Phaser.Scene) {
+  bakeWeaponTextures(scene, WEAPON_IDS.filter((id) => id !== 'fists'));
   // Soft radial light used to cut light into the darkness and for glows.
   if (!scene.textures.exists('light')) {
     const size = 256;

@@ -41,3 +41,28 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - Debug: vision polygon outlines, "See all" (disables fog).
 - Unit tests: open room, single wall, corner, doorway, narrow gap, index vs. list, awareness circle, and
   `canSeePoint` agreeing with the polygon.
+
+## Milestone 3 — Combat basics
+
+- `config/weapons.ts`: data-driven weapon table (tier, type, hold style, damage, range, cooldown, knockback,
+  noise radius, ammo, arc/wind-up, projectile spec, hit-stop, shake, AI preferred range). Fists, Frying Pan,
+  Baseball Bat and Pistol for now.
+- `sim/attacks.ts`, `sim/combat.ts`: melee swings resolve at the moment of impact and hit everything inside
+  the arc and reach that the attacker has line of sight to; damage, knockback, hit flash, death, kill credit;
+  characters drop their weapon where they die.
+- `sim/projectiles.ts`: pooled projectiles moved with swept segment tests against walls/tall furniture and
+  characters (no tunnelling); ammo; an empty weapon is discarded and the holder drops back to fists.
+- `sim/pickups.ts`: weapon spawn points roll a weapon from their tier pool, respawn 20 s after being taken;
+  unarmed characters auto-pickup by walking over a weapon; armed players get a "Swap" button (E on desktop).
+  Dropped weapons vanish after 35 s.
+- Training dummies (two near the spawn, more from the debug panel) that respawn after 2 s.
+- Rendering: procedural top-down weapon silhouettes (baked to textures for floor pickups and HUD, drawn with
+  the figure's hands in play), tier-coloured pickup glow, bullet streaks, muzzle flashes, swing trails, hit
+  sparks, and a first version of the limb-scatter death. Small HP bars over damaged characters.
+- HUD: HP bar with damage lag, weapon icon/name/ammo, Swap button, pause button.
+- Debug: God mode, slow-mo, choose + give any weapon, add a dummy.
+- Unit tests for melee arcs/LOS/knockback/kills, pistol hits/walls/ammo/discard, auto-pickup, swap, spawn rolls.
+
+### Decisions
+- Every weapon repeats while the attack is held, at its own rate of fire (semi-autos too). On a phone the
+  right stick is "hold to fire", so this keeps all weapons usable one-thumbed.

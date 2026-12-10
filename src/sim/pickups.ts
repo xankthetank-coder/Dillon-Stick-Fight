@@ -1,0 +1,137 @@
+import { PICKUP, SPAWNABLE_WEAPONS, WEAPONS, weaponDef, type WeaponId } from '../config/weapons';
+import type { Character, Pickup, WeaponInstance } from './entities';
+import type { Rng } from './rng';
+import type { World } from './world';
+
+/** A fresh, full weapon. */
+export function makeWeapon(id: WeaponId): WeaponInstance {
+  const def = weaponDef(id);
+  return { id, ammo: def.maxAmmo ?? Infinity };
+}
+
+/**
+ * Chooses a weapon for a spawn point: a tier is picked from the point's allowed tiers using the round's
+ * tier weights, then a weapon of that tier. Falls back to the best available lower tier.
+ */
+export function rollWeaponForSpawn(rng: Rng, allowedTiers: readonly number[], tierWeights: readonly number[]): WeaponId {
+  const weights = allowedTiers.map((t) => tierWeights[t] ?? 0);
+  let idx = rng.weighted(weights);
+  if (idx < 0) idx = 0;
+  let tier = allowedTiers[idx];
+  for (; tier >= 1; tier--) {
+    const options = SPAWNABLE_WEAPONS.filter((id) => WEAPONS[id].tier === tier);
+    if (options.length) return rng.pick(options);
+  }
+  return rng.pick(SPAWNABLE_WEAPONS);
+}
+
+/** Weapon + health pickups: spawn points, respawn timers, dropped weapons, auto pickup and swap. */
+export class PickupManager {
+  readonly items: Pickup[] = [];
+  private nextId = 1;
+
+  constructor(private world: World) {}
+
+  initWeaponSpawns() {
+    const spawns = this.world.map.def.weaponSpawns;
+    spawns.forEach((s, i) => {
+      this.items.push({
+        id: this.nextId++,
+        kind: 'weapon',
+        x: s.x,
+        y: s.y,
+        weapon: makeWeapon(this.roll(i)),
+        spawnIndex: i,
+        active: true,
+        timer: 0,
+        age: 0,
+      });
+    });
+  }
+
+  private roll(spawnIndex: number): WeaponId {
+    const s = this.world.map.def.weaponSpawns[spawnIndex];
+    return rollWeaponForSpawn(this.world.rng, s.tiers, this.world.tierWeights);
+  }
+
+  drop(weapon: WeaponInstance, x: number, y: number) {
+    // Reuse an old dropped slot if possible.
+    let p = this.items.find((it) => it.spawnIndex === -1 && it.kind === 'weapon' && !it.active);
+    if (!p) {
+      p = { id: this.nextId++, kind: 'weapon', x, y, weapon: null, spawnIndex: -1, active: false, timer: 0, age: 0 };
+      this.items.push(p);
+    }
+    p.x = x;
+    p.y = y;
+    p.weapon = { ...weapon };
+    p.active = true;
+    p.timer = PICKUP.droppedLifetime;
+    p.age = 0;
+  }
+
+  update(dt: number) {
+    for (const p of this.items) {
+      p.age += dt;
+      if (p.spawnIndex >= 0 && p.kind === 'weapon') {
+        if (!p.active) {
+          p.timer -= dt;
+          if (p.timer <= 0) {
+            p.weapon = makeWeapon(this.roll(p.spawnIndex));
+            p.active = true;
+            p.age = 0;
+          }
+        }
+      } else if (p.spawnIndex === -1 && p.active) {
+        p.timer -= dt;
+        if (p.timer <= 0) p.active = false;
+      }
+    }
+  }
+
+  /** Nearest weapon pickup the character is standing on (excluding `exclude`). */
+  weaponUnder(c: Character, exclude: Pickup | null = null): Pickup | null {
+    let best: Pickup | null = null;
+    let bestD = (PICKUP.radius + c.radius * 0.5) ** 2;
+    for (const p of this.items) {
+      if (!p.active || p.kind !== 'weapon' || p === exclude) continue;
+      const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  private take(c: Character, p: Pickup) {
+    if (!p.weapon) return;
+    c.weapon = p.weapon;
+    p.weapon = null;
+    p.active = false;
+    if (p.spawnIndex >= 0) p.timer = PICKUP.weaponRespawn;
+    c.attackCooldown = Math.max(c.attackCooldown, 0.15);
+    c.swingTimer = 0;
+    this.world.emit({ type: 'pickup', id: c.id, weapon: c.weapon.id, x: p.x, y: p.y });
+    this.world.onPickup(c);
+  }
+
+  /** Unarmed characters grab a weapon just by walking over it. */
+  tryAutoPickup(c: Character): boolean {
+    if (c.weapon || !c.alive) return false;
+    const p = this.weaponUnder(c);
+    if (!p) return false;
+    this.take(c, p);
+    return true;
+  }
+
+  /** Armed characters swap: drop the current weapon here and take the one underneath. */
+  swap(c: Character): boolean {
+    if (!c.alive) return false;
+    const p = this.weaponUnder(c);
+    if (!p) return false;
+    const old = c.weapon;
+    this.take(c, p);
+    if (old) this.drop(old, c.x, c.y);
+    return true;
+  }
+}

@@ -7,6 +7,7 @@ import { DebugOverlay, debugFlags } from '../render/debugOverlay';
 import { getDpr, isPortrait, isTouchDevice, safeAreaGamePx } from '../render/display';
 import { Hud } from '../render/hud';
 import { createMapImage } from '../render/mapRenderer';
+import { FogRenderer } from '../render/lighting';
 import { WorldRenderer } from '../render/worldRenderer';
 import { World, type PlayerCommand } from '../sim/world';
 import { px } from '../render/ui';
@@ -24,6 +25,7 @@ export class GameScene extends Phaser.Scene {
   private inputs!: InputManager;
   private hud!: Hud;
   private debug!: DebugOverlay;
+  private fog!: FogRenderer;
   private worldRenderer!: WorldRenderer;
   private camX = 0;
   private camY = 0;
@@ -49,6 +51,7 @@ export class GameScene extends Phaser.Scene {
     this.uiCam.ignore(this.worldLayer);
     this.cameras.main.setBackgroundColor(0x0b0c10);
 
+    this.fog = new FogRenderer(this, this.uiLayer, this.map);
     this.inputs = new InputManager(this, this.uiLayer);
     this.hud = new Hud(this, this.uiLayer, {
       onPause: () => this.inputs.queuePause(),
@@ -83,6 +86,7 @@ export class GameScene extends Phaser.Scene {
     this.scale.off('resize', this.layout, this);
     this.inputs.destroy();
     this.debug.destroy();
+    this.fog.destroy();
   }
 
   private layout() {
@@ -93,6 +97,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setSize(w, h);
     this.cameras.main.setZoom(zoom);
     this.uiCam.setSize(w, h);
+    this.fog.resize();
     const safe = safeAreaGamePx();
     this.hud.layout(w, h, safe);
     this.debug.layout(safe.left, safe.top);
@@ -129,7 +134,11 @@ export class GameScene extends Phaser.Scene {
     this.world.update(dt, cmd);
 
     this.updateCamera();
+    this.cameras.main.preRender();
     this.worldRenderer.render();
+    this.fog.enabled = !(debugFlags.enabled && debugFlags.seeAll);
+    this.fog.remember(this.world.vision);
+    this.fog.render(this.cameras.main, [this.world.vision], []);
     const room = this.map.roomAt(p.x, p.y);
     this.hud.setRoom(room ? room.name : '');
     const w = this.scale.width;
@@ -143,6 +152,14 @@ export class GameScene extends Phaser.Scene {
       for (const o of this.map.obstacles) g.strokeRect(o.rect.x, o.rect.y, o.rect.w, o.rect.h);
       g.lineStyle(1, 0x00ffff, 1);
       for (const c of this.world.chars) if (c.alive) g.strokeCircle(c.x, c.y, c.radius);
+    }
+    if (debugFlags.enabled && debugFlags.vision) {
+      const g = this.debug.gfx;
+      const v = this.world.vision;
+      g.lineStyle(1.5, 0xffff00, 0.9);
+      g.strokePoints(v.cone, true);
+      g.lineStyle(1, 0x00ff88, 0.9);
+      g.strokePoints(v.aware, true);
     }
   }
 

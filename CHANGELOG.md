@@ -26,3 +26,18 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - The camera zoom is derived from the screen height so roughly 540 world px are visible vertically; the camera
   leans toward the aim direction so more of the vision cone is on screen.
 - When the player isn't aiming, they face the direction they move (essential for one-thumb play on phones).
+
+## Milestone 2 — Vision
+
+- `systems/visibility.ts`: visibility polygons built by casting rays toward segment endpoints (plus ±ε rays on
+  each side), toward points where segments cross the range circle, along the cone edges, and along the outer
+  arc every 4°. Static geometry is cached in a `SegmentIndex` grid, so only nearby segments are tested.
+- 100° cone, 450 px range, plus a 50 px all-around awareness circle (also wall-clipped).
+- `canSeePoint` gives bots the same line-of-sight rules without building a polygon.
+- `render/lighting.ts`: half-resolution darkness texture; visible polygons are erased from it, remembered
+  areas (a quarter-res world-space fog-of-war memory painted from each frame's polygons, reset every round) are
+  partially erased, and light sources erase soft radial glows (ready for fire and explosions).
+- Entities are only drawn when inside the visible region (centre or either edge of their body).
+- Debug: vision polygon outlines, "See all" (disables fog).
+- Unit tests: open room, single wall, corner, doorway, narrow gap, index vs. list, awareness circle, and
+  `canSeePoint` agreeing with the polygon.

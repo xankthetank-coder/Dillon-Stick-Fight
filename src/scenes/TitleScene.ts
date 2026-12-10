@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_TITLE } from '../config/game';
 import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/ui';
-import { safeAreaGamePx } from '../render/display';
+import { getDpr, safeAreaGamePx } from '../render/display';
+import { loadLifetime } from '../stats/lifetime';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -19,13 +20,30 @@ export class TitleScene extends Phaser.Scene {
       .text(w / 2, title.y + px(36), 'Grab a weapon. Watch your back. Survive.', textStyle(15, COLORS.dim, false))
       .setOrigin(0.5);
 
-    const items: Array<[string, () => void]> = [['Play', () => this.scene.start('Game', { round: 1 })]];
-    const bw = 220;
-    const bh = 52;
-    const startY = h * 0.5;
-    items.forEach(([label, fn], i) => {
-      makeButton(this, w / 2, startY + i * px(bh + 10), label, fn, { w: bw, h: bh, size: 22 });
+    const play = () => this.scene.start('Game', { round: 1 });
+    makeButton(this, w / 2, h * 0.5, 'Play', play, { w: 240, h: 60, size: 26, bg: 0x2a2410 });
+    this.input.keyboard?.once('keydown-ENTER', play);
+
+    const items: Array<[string, string]> = [
+      ['Stats', 'Stats'],
+      ['High Scores', 'HighScores'],
+      ['How to Play', 'HowToPlay'],
+      ['Settings', 'Settings'],
+    ];
+    const cssW = (w - safe.left - safe.right) / getDpr();
+    const bw = Math.min(170, (cssW - 40) / items.length - 10);
+    const rowY = Math.min(h - safe.bottom - px(40), h * 0.5 + px(78));
+    items.forEach(([label, key], i) => {
+      const x = w / 2 + (i - (items.length - 1) / 2) * px(bw + 10);
+      makeButton(this, x, rowY, label, () => this.scene.start(key, { from: 'Title' }), { w: bw, h: 50, size: bw < 140 ? 15 : 17 });
     });
+
+    const life = loadLifetime();
+    if (life.bestRound > 0) {
+      this.add
+        .text(w - safe.right - px(14), safe.top + px(14), `Best: round ${life.bestRound} · ${life.totalKills} kills`, textStyle(13, COLORS.dim, false))
+        .setOrigin(1, 0);
+    }
     relayoutOnResize(this);
     (window as unknown as { __dsgReady?: boolean }).__dsgReady = true;
   }

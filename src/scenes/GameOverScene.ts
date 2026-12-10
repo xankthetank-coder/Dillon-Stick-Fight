@@ -4,9 +4,16 @@ import { formatPercent, formatTime } from '../render/format';
 import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/ui';
 import { safeAreaGamePx } from '../render/display';
 import { accuracy, type RunStats } from '../stats/runStats';
+import { commitRun } from '../stats/lifetime';
+import { DEFAULT_NAME, insertScore, loadHighScores, loadLastName, qualifies, saveHighScores, saveLastName, scoreFromRun } from '../stats/highScores';
+import { isNameEntryOpen, promptName } from '../render/nameEntry';
 
 export interface GameOverData {
   run: RunStats;
+  /** Set once lifetime stats have been saved, so a resize/restart never double-counts. */
+  committed?: boolean;
+  /** 'pending' while the name prompt is open, then the rank it landed at (or -1). */
+  entry?: 'pending' | number;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -18,6 +25,12 @@ export class GameOverScene extends Phaser.Scene {
     const { width: w, height: h } = this.scale;
     const safe = safeAreaGamePx();
     const r = data.run;
+    if (!data.committed) {
+      data.committed = true;
+      commitRun(r);
+      const list = loadHighScores();
+      if (qualifies(list, scoreFromRun(DEFAULT_NAME, r))) data.entry = 'pending';
+    }
     this.cameras.main.setBackgroundColor(0x1a0f12);
     const title = this.add.text(w / 2, safe.top + px(36), 'DEFEATED', textStyle(40, '#ff5a4f')).setOrigin(0.5);
     title.setStroke('#000', px(6));
@@ -43,13 +56,36 @@ export class GameOverScene extends Phaser.Scene {
       this.add.text(w / 2 + colW / 2, y, v, textStyle(15)).setOrigin(1, 0.5);
     });
     const by = Math.min(h - safe.bottom - px(36), top + rows.length * lineH + px(32));
-    makeButton(this, w / 2 + px(90), by, 'Play Again', () => this.scene.start('Game', { round: 1 }), {
-      w: 170,
-      h: 50,
-      size: 19,
-      bg: 0x2a2410,
-    });
-    makeButton(this, w / 2 - px(90), by, 'Main Menu', () => this.scene.start('Title'), { w: 160, h: 50, size: 18 });
+    const play = () => this.scene.start('Game', { round: 1 });
+    makeButton(this, w / 2 + px(175), by, 'Play Again', play, { w: 160, h: 50, size: 19, bg: 0x2a2410 });
+    makeButton(this, w / 2, by, 'High Scores', () => {
+      this.scene.start('HighScores', { highlight: typeof data.entry === 'number' && data.entry >= 0 ? data.entry : undefined });
+    }, { w: 160, h: 50, size: 17 });
+    makeButton(this, w / 2 - px(175), by, 'Main Menu', () => this.scene.start('Title'), { w: 160, h: 50, size: 18 });
+
+    if (typeof data.entry === 'number' && data.entry >= 0) {
+      const badge = this.add
+        .text(w - safe.right - px(16), safe.top + px(16), `NEW HIGH SCORE  #${data.entry + 1}`, textStyle(16, '#14161c'))
+        .setOrigin(1, 0)
+        .setBackgroundColor('#ffd447')
+        .setPadding(px(10), px(5));
+      this.tweens.add({ targets: badge, scale: { from: 1.25, to: 1 }, duration: 350, ease: 'Back.Out' });
+    }
+    if (data.entry === 'pending') {
+      // Wait a beat so the defeat screen registers before the keyboard pops up.
+      this.time.delayedCall(450, () => {
+        if (isNameEntryOpen()) return;
+        void promptName('New high score!', `Round ${r.roundReached} · ${r.totalKills} kills`, loadLastName()).then((name) => {
+          saveLastName(name);
+          const res = insertScore(loadHighScores(), scoreFromRun(name, r));
+          saveHighScores(res.list);
+          data.entry = res.rank;
+          if (this.scene.isActive()) this.scene.restart(data);
+        });
+      });
+    } else {
+      this.input.keyboard?.once('keydown-ENTER', play);
+    }
     relayoutOnResize(this);
   }
 }

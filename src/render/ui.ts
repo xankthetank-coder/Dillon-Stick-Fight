@@ -111,3 +111,51 @@ export function relayoutOnResize(scene: Phaser.Scene) {
   scene.scale.once('resize', handler);
   scene.events.once('shutdown', () => scene.scale.off('resize', handler));
 }
+
+/**
+ * Standard menu screen header: title centred at the top and a "‹ Back" button at the top-left
+ * (Esc also goes back). Returns the y (game px) where content can start.
+ */
+export function menuHeader(scene: Phaser.Scene, title: string, onBack: () => void, safeTop = 0, safeLeft = 0): number {
+  const { width: w } = scene.scale;
+  const y = safeTop + px(34);
+  scene.add.text(w / 2, y, title, textStyle(28, COLORS.accentText)).setOrigin(0.5).setStroke('#000', px(5));
+  makeButton(scene, safeLeft + px(16 + 50), y, '‹ Back', onBack, { w: 100, h: 48, size: 18 });
+  scene.input.keyboard?.once('keydown-ESC', onBack);
+  return y + px(36);
+}
+
+/**
+ * A "< value >" selector: two 48px arrow buttons around a value label. Used for options and volume.
+ * `render` returns the label for the current value; `step(dir)` changes it.
+ */
+export function makeStepper(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  widthCss: number,
+  render: () => string,
+  step: (dir: -1 | 1) => void,
+) {
+  const w = px(widthCss);
+  const label = scene.add.text(x, y, render(), textStyle(17)).setOrigin(0.5);
+  const refresh = () => label.setText(render());
+  const arrow = (dir: -1 | 1) =>
+    makeButton(scene, x + (dir * (w - px(48))) / 2, y, dir < 0 ? '‹' : '›', () => {
+      step(dir);
+      refresh();
+    }, { w: 48, h: 48, size: 24 });
+  arrow(-1);
+  arrow(1);
+  return { label, refresh };
+}
+
+/** Draws a small horizontal meter (e.g. volume) centred at x,y. */
+export function drawMeter(g: Phaser.GameObjects.Graphics, x: number, y: number, widthCss: number, frac: number) {
+  const w = px(widthCss);
+  const h = px(6);
+  g.fillStyle(0x000000, 0.5);
+  g.fillRoundedRect(x - w / 2, y - h / 2, w, h, h / 2);
+  g.fillStyle(COLORS.accent, 1);
+  if (frac > 0) g.fillRoundedRect(x - w / 2, y - h / 2, Math.max(h, w * frac), h, h / 2);
+}

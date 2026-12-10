@@ -152,3 +152,38 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
   flamethrower stays hidden.
 - Bots dodge any live grenade, not only enemy ones, which reads as smart and avoids silly self-kills.
 - The chainsaw's knockback is small, so it grinds into a target instead of pushing it out of reach.
+
+## Milestone 7 — Stats, high scores and menus
+
+- Lifetime stats (`src/stats/lifetime.ts`), saved after every run: runs, total kills, best round, most kills in
+  a run, best multi-kill, play time, accuracy, damage dealt/taken, favorite weapon (most kills) and nemesis
+  weapon (killed you most).
+- High scores (`src/stats/highScores.ts`): top 10 ranked by round, then kills, then shortest time (ties go to the
+  earlier score).
+  - On Game Over, a qualifying run opens a name prompt. It's a real HTML input, so phone keyboards and paste
+    work. The name is capped at 12 characters and prefilled with the last name used.
+  - The Game Over screen then shows a "NEW HIGH SCORE #n" badge, and High Scores highlights the new row.
+- All storage is versioned and sanitized. Corrupt, outdated or tampered data falls back to defaults instead of
+  crashing (names are stripped of control characters and markup). Unit tests cover ranking, the top-10 cut, tie
+  breaking, name cleaning, persistence, corrupt data and reset.
+- New screens:
+  - **Stats**: two columns plus favorite and nemesis weapon cards with weapon art.
+  - **High Scores**: a table with medal colors for the top 3.
+  - **Settings**: master and SFX volume, screen shake, vibration, joystick size, touch controls
+    (auto/on/off), and a Reset stats button behind a confirmation dialog.
+  - **How to Play**: four illustrated cards covering controls (touch or desktop, detected), vision, weapons
+    and rounds.
+- Title screen: a big Play button plus Stats, High Scores, How to Play and Settings, and your best round in
+  the corner. Enter starts a game.
+- Pause menu now has Settings, so you can change shake or volume mid-fight; Back returns to the pause menu.
+- Every menu control is at least 48px, Esc/Back works everywhere, and screens re-lay out on resize or rotation.
+
+### Decisions
+- Quitting mid-run (Pause → Main Menu, or Main Menu from Round Clear) still adds the run to lifetime stats, but
+  only runs that end in death are eligible for high scores. Otherwise you could bank a score by quitting.
+- A run needs at least one kill (or to reach round 2) to make the high score table, so empty runs don't clutter it.
+- Run time counts only the fight phase (not round 1's calm opening or countdowns), which makes the "shortest
+  time" tiebreak fair.
+- Volume is stepped in 10% increments with large arrow buttons instead of a slider, which is easier to hit
+  accurately with a thumb.
+- Reset stats keeps your settings and last-used name.

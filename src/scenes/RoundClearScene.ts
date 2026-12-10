@@ -5,6 +5,7 @@ import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/u
 import { safeAreaGamePx } from '../render/display';
 import type { RoundSummary } from '../sim/round';
 import type { RunStats } from '../stats/runStats';
+import { commitRun } from '../stats/lifetime';
 
 export interface RoundClearData {
   summary: RoundSummary;
@@ -45,7 +46,10 @@ export class RoundClearScene extends Phaser.Scene {
     const by = Math.min(h - safe.bottom - px(40), top + rows.length * lineH + px(36));
     const next = () => this.scene.start('Game', { round: s.round + 1, run: data.run, carry: s.weapon });
     makeButton(this, w / 2 + px(90), by, `Round ${s.round + 1} >`, next, { w: 170, h: 52, size: 20, bg: 0x2a2410 });
-    makeButton(this, w / 2 - px(90), by, 'Main Menu', () => this.scene.start('Title'), { w: 160, h: 52, size: 18 });
+    makeButton(this, w / 2 - px(90), by, 'Main Menu', () => {
+      commitRun(data.run);
+      this.scene.start('Title');
+    }, { w: 160, h: 52, size: 18 });
     this.input.keyboard?.once('keydown-ENTER', next);
     this.input.keyboard?.once('keydown-SPACE', next);
     relayoutOnResize(this);

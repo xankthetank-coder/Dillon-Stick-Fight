@@ -15,6 +15,7 @@ import { WorldRenderer } from '../render/worldRenderer';
 import type { WeaponInstance } from '../sim/entities';
 import type { GameEvent } from '../sim/events';
 import { makeWeapon } from '../sim/pickups';
+import { commitRun } from '../stats/lifetime';
 import { killCharacter } from '../sim/combat';
 import { createRoundWorld, type RoundRules } from '../sim/round';
 import type { PlayerCommand, World } from '../sim/world';
@@ -57,6 +58,11 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super('Game');
+  }
+
+  /** Quitting mid-run still counts toward lifetime stats (but not high scores). */
+  abandonRun() {
+    if (this.run && this.run.timeSurvived > 0) commitRun(this.run);
   }
 
   create(data: GameSceneData) {

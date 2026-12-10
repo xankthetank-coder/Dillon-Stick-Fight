@@ -55,3 +55,18 @@ Each entry was checked before pushing: unit tests, type check, production build,
   after reloading the new version ran.
 - **Risk:** low. Only files with a content hash in their name (`assets/name-HASH.js`) are reused; the page
   itself, the icons and the manifest are always fetched fresh.
+
+### 3. Round-1 hint for new players — `0cc8940`
+
+- **What:** after 3 seconds in round 1's calm opening, a pulsing yellow arrow circles your stick figure,
+  pointing at the nearest weapon. A tip under the round counter reads "Walk over a weapon to grab it — the
+  fight starts when you do". The desktop version mentions WASD.
+- **When it goes away:** the moment you pick up a weapon. It only appears for your first 3 runs, so you won't
+  see it again after that.
+- **Why:** round 1 starts quiet, and a new player may not realize the fight begins when they grab something.
+- **How to try it:** reset stats (Settings → Reset stats) to count as new, then start a game and wait 3
+  seconds.
+- **Tested:** unit tests for when it shows and for picking the nearest weapon. Screenshots on desktop and a
+  Pixel-sized phone; it disappears after picking up a weapon.
+- **Risk:** low. The settings are in `HINTS` in `src/config/game.ts`, if you want a different delay or run
+  count.

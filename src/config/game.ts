@@ -81,3 +81,39 @@ export const DEBUG = {
   /** Number of fingers for the mobile debug toggle tap. */
   toggleFingers: 3,
 } as const;
+
+export const NAV = {
+  /** Navigation grid cell size (world px). */
+  cellSize: 16,
+  /** Clearance radius used when marking cells walkable (a little under the body radius). */
+  clearance: 14,
+  /** A* gives up after expanding this many nodes. */
+  maxExpansions: 12000,
+} as const;
+
+export const AI = {
+  /** Seconds between perception updates (staggered across bots). */
+  perceiveInterval: 0.12,
+  /** Base turn speed (rad/s); difficulty can raise it. */
+  turnSpeed: 7,
+  repathInterval: 0.8,
+  /** Max A* searches per simulation tick across all bots. */
+  pathBudgetPerTick: 3,
+  passiveSpeedMul: 0.5,
+  wanderSpeedMul: 0.75,
+  /** How long a bot remembers where it last saw its target. */
+  targetMemory: 4,
+  investigateDuration: 6,
+  /** Random error added to heard noise positions. */
+  hearingError: 50,
+  /** Health fraction below which a weapon on the floor is "better" just for having more ammo. */
+  lowAmmoFrac: 0.3,
+  weaponSearchRadius: 650,
+  flankDistance: 190,
+  retreatSearchRadius: 420,
+  retreatDuration: 3.5,
+  /** Ranged bots keep between these multiples of the weapon's preferred range. */
+  rangeBandMin: 0.6,
+  rangeBandMax: 1.25,
+  botRespawnDelay: 3,
+} as const;

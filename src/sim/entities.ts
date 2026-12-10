@@ -1,5 +1,6 @@
 /** Plain-data game entities. No Phaser imports. */
 import type { ProjectileKind, WeaponId } from '../config/weapons';
+import type { BotBrain } from '../systems/ai';
 
 export type CharacterKind = 'player' | 'bot' | 'dummy';
 
@@ -61,6 +62,8 @@ export interface Character {
   spawnY: number;
   /** Last requested aim distance (grenade launcher range). */
   aimDistance: number;
+  /** AI state for bots; null for the player and dummies. */
+  brain: BotBrain | null;
 }
 
 export interface CharacterOptions {
@@ -115,6 +118,7 @@ export function createCharacter(id: number, kind: CharacterKind, x: number, y: n
     spawnX: x,
     spawnY: y,
     aimDistance: 200,
+    brain: null,
   };
 }
 

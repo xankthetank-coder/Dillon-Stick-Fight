@@ -30,4 +30,5 @@ export type GameEvent =
   | { type: 'pickup'; id: number; weapon: WeaponId; x: number; y: number }
   | { type: 'empty'; id: number; weapon: WeaponId; x: number; y: number }
   | { type: 'impact'; x: number; y: number; angle: number; surface: 'wall' | 'body' }
-  | { type: 'spawn'; id: number; x: number; y: number };
+  | { type: 'spawn'; id: number; x: number; y: number }
+  | { type: 'activate' };

@@ -23,9 +23,12 @@ export class Hud {
   private origin = { x: 0, y: 0 };
   private lastWeapon = '';
   private shownHp = 100;
+  private bannerText: Phaser.GameObjects.Text;
+  private bannerTween: Phaser.Tweens.Tween | null = null;
+  private screen = { w: 0, h: 0 };
 
   constructor(
-    scene: Phaser.Scene,
+    private scene: Phaser.Scene,
     private layer: Phaser.GameObjects.Layer,
     cb: HudCallbacks,
   ) {
@@ -42,10 +45,38 @@ export class Hud {
     this.swapBtn.setVisible(false);
     this.roomText = scene.add.text(0, 0, '', textStyle(12, COLORS.dim)).setOrigin(0.5, 0);
     this.roomText.setStroke('#000', px(3));
-    layer.add([this.bars, this.hpText, this.weaponIcon, this.weaponText, this.ammoText, this.pauseBtn, this.swapBtn, this.roomText]);
+    this.bannerText = scene.add.text(0, 0, '', textStyle(54, COLORS.accentText)).setOrigin(0.5).setVisible(false);
+    this.bannerText.setStroke('#000', px(8));
+    layer.add([this.bannerText, this.bars, this.hpText, this.weaponIcon, this.weaponText, this.ammoText, this.pauseBtn, this.swapBtn, this.roomText]);
+  }
+
+  /** Big centred callout ("FIGHT!", countdown numbers, multi-kills). */
+  banner(text: string, color: string = COLORS.accentText, duration = 1.1, size = 54) {
+    const t = this.bannerText;
+    this.bannerTween?.stop();
+    t.setText(text).setColor(color).setFontSize(Math.round(px(size))).setVisible(true).setAlpha(1).setScale(1.6);
+    t.setPosition(this.screen.w / 2, this.screen.h * 0.36);
+    this.bannerTween = this.scene.tweens.add({
+      targets: t,
+      scale: 1,
+      duration: 180,
+      ease: 'Back.Out',
+      onComplete: () => {
+        this.bannerTween = this.scene.tweens.add({
+          targets: t,
+          alpha: 0,
+          delay: duration * 1000,
+          duration: 250,
+          onComplete: () => t.setVisible(false),
+        });
+      },
+    });
   }
 
   layout(w: number, h: number, safe: Insets) {
+    this.screen.w = w;
+    this.screen.h = h;
+    this.bannerText.setPosition(w / 2, h * 0.36);
     this.origin.x = safe.left + px(10);
     this.origin.y = safe.top + px(10);
     this.pauseBtn.setPosition(w - safe.right - px(32), safe.top + px(32));

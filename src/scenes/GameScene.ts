@@ -13,6 +13,7 @@ import { World, type PlayerCommand } from '../sim/world';
 import { px } from '../render/ui';
 import { SPAWNABLE_WEAPONS, WEAPONS } from '../config/weapons';
 import { makeWeapon } from '../sim/pickups';
+import { DEFAULT_SKILL } from '../systems/ai';
 
 export interface GameSceneData {
   round?: number;
@@ -41,7 +42,10 @@ export class GameScene extends Phaser.Scene {
 
   create(_data: GameSceneData) {
     this.map = loadMap(getMapDef('house1'));
-    this.world = new World({ map: this.map, dummies: 2 });
+    this.world = new World({ map: this.map });
+    this.world.botsActive = false;
+    this.world.activateOnPlayerPickup = true;
+    for (let i = 0; i < 3; i++) this.world.addBot(i, 0.6, DEFAULT_SKILL, true);
 
     this.worldLayer = this.add.layer();
     this.uiLayer = this.add.layer();
@@ -64,6 +68,10 @@ export class GameScene extends Phaser.Scene {
       DebugOverlay.flagToggle('hitboxes', 'Hitbox'),
       DebugOverlay.flagToggle('vision', 'Vision'),
       DebugOverlay.flagToggle('seeAll', 'See all'),
+      DebugOverlay.flagToggle('botStates', 'Bot AI'),
+      DebugOverlay.flagToggle('navGrid', 'Nav grid'),
+      DebugOverlay.flagToggle('paths', 'Paths'),
+      DebugOverlay.flagToggle('noise', 'Noise'),
       DebugOverlay.flagToggle('invincible', 'God', () => (this.world.godMode = debugFlags.invincible)),
       DebugOverlay.flagToggle('slowMo', 'Slow-mo'),
       {
@@ -160,7 +168,10 @@ export class GameScene extends Phaser.Scene {
     else cmd.aimAngle = null;
 
     this.world.update(dt, cmd);
-    for (const e of this.world.drainEvents()) this.worldRenderer.effects.handle(e);
+    for (const e of this.world.drainEvents()) {
+      this.worldRenderer.effects.handle(e);
+      if (e.type === 'activate') this.hud.banner('FIGHT!', '#ff5a4f', 0.9, 64);
+    }
     this.worldRenderer.effects.update(dt);
 
     this.updateCamera();
@@ -187,6 +198,7 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1, 0x00ffff, 1);
       for (const c of this.world.chars) if (c.alive) g.strokeCircle(c.x, c.y, c.radius);
     }
+    if (debugFlags.enabled) this.drawAiDebug();
     if (debugFlags.enabled && debugFlags.vision) {
       const g = this.debug.gfx;
       const v = this.world.vision;
@@ -195,6 +207,42 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1, 0x00ff88, 0.9);
       g.strokePoints(v.aware, true);
     }
+  }
+
+  private drawAiDebug() {
+    const g = this.debug.gfx;
+    const w = this.world;
+    if (debugFlags.navGrid) {
+      const nav = w.nav;
+      const view = this.cameras.main.worldView;
+      g.fillStyle(0xff0000, 0.25);
+      const [c0, r0] = nav.cellOf(view.x, view.y);
+      const [c1, r1] = nav.cellOf(view.right, view.bottom);
+      for (let r = r0; r <= r1; r++)
+        for (let c = c0; c <= c1; c++) if (!nav.isWalkableCell(c, r)) g.fillRect(c * nav.cell, r * nav.cell, nav.cell, nav.cell);
+    }
+    if (debugFlags.noise) {
+      for (const n of w.noises) {
+        g.lineStyle(1.5, 0xff8800, Math.max(0, 1 - (w.time - n.time) / 0.6));
+        g.strokeCircle(n.x, n.y, n.radius);
+      }
+    }
+    for (const c of w.chars) {
+      if (!c.alive || !c.brain) continue;
+      const b = c.brain;
+      if (debugFlags.paths && b.path) {
+        g.lineStyle(1.5, c.color, 0.9);
+        g.beginPath();
+        g.moveTo(c.x, c.y);
+        for (let i = b.pathIdx; i < b.path.length; i++) g.lineTo(b.path[i].x, b.path[i].y);
+        g.strokePath();
+      }
+      if (debugFlags.botStates) {
+        const tgt = b.visibleTargetId >= 0 ? ` >${w.charById(b.visibleTargetId)?.name ?? '?'}` : '';
+        this.debug.label(c.x, c.y - c.radius - 16, `${c.name}: ${b.state}${tgt}`);
+      }
+    }
+    this.debug.endFrame();
   }
 
   private updateCamera() {

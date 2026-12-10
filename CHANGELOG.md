@@ -66,3 +66,26 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 ### Decisions
 - Every weapon repeats while the attack is held, at its own rate of fire (semi-autos too). On a phone the
   right stick is "hold to fire", so this keeps all weapons usable one-thumbed.
+
+## Milestone 4 — AI
+
+- `systems/navgrid.ts`: walkability grid (16 px cells, cells marked walkable where a character fits), built
+  once per map and cached.
+- `systems/pathfinding.ts`: A* (8 directions, no corner cutting, binary heap, expansion cap) plus greedy
+  string-pulling smoothing. A per-tick path budget spreads searches across frames.
+- `systems/ai.ts`: bot state machine — Passive, Wander, SeekWeapon, SeekHealth, Investigate, Chase, Attack,
+  Retreat. Bots perceive with the same cone + line-of-sight rules as the player (never through walls),
+  remember where they last saw a target, hear noises (with positional error) and investigate, turn toward
+  whoever hurt them, only know pickups they have seen (unless map knowledge is granted), swap to better
+  weapons, keep a weapon-appropriate distance (melee closes in; ranged strafes inside a range band),
+  sometimes flank, and retreat to break line of sight when hurt (skill-dependent). Aim error and reaction time
+  come from a `BotSkill` (difficulty-driven in the next milestone). Stuck detection nudges bots free.
+- Round-1 style activation: bots start Passive (wander slowly, ignore everyone, never pick up); the player's
+  first weapon pickup shows "FIGHT!" and every bot wakes up and races to the weapons it now knows about.
+- Bots respawn 3 s after dying at a spawn point outside the player's view, preferring the farthest ones.
+- Debug: bot state + target labels, A* paths, nav grid, noise radii.
+- Unit tests: A* routing/smoothing, reachability of every spawn on every map, passive behaviour, activation,
+  attacking with LOS, no seeing through walls, investigating noises, respawn placement.
+
+### Decisions
+- Hitting a passive bot also wakes everyone up (otherwise the player could farm free kills with fists).

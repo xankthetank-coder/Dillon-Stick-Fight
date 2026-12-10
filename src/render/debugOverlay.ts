@@ -28,12 +28,14 @@ export class DebugOverlay {
   private fpsText: Phaser.GameObjects.Text;
   private panel: Phaser.GameObjects.Container;
   private buttons: Array<{ btn: Button; label: () => string }> = [];
+  private labels: Phaser.GameObjects.Text[] = [];
+  private labelsUsed = 0;
   private fpsAcc = 0;
   private fpsFrames = 0;
 
   constructor(
     private scene: Phaser.Scene,
-    worldLayer: Phaser.GameObjects.Layer,
+    private worldLayer: Phaser.GameObjects.Layer,
     private uiLayer: Phaser.GameObjects.Layer,
     private actions: DebugAction[],
   ) {
@@ -103,6 +105,7 @@ export class DebugOverlay {
     this.fpsText.setVisible(debugFlags.enabled);
     this.panel.setVisible(debugFlags.enabled);
     this.gfx.setVisible(debugFlags.enabled);
+    if (!debugFlags.enabled) for (const l of this.labels) l.setVisible(false);
   }
 
   update(deltaMs: number) {
@@ -116,6 +119,26 @@ export class DebugOverlay {
       this.fpsFrames = 0;
     }
     this.gfx.clear();
+    for (let i = this.labelsUsed; i < this.labels.length; i++) this.labels[i].setVisible(false);
+    this.labelsUsed = 0;
+  }
+
+  /** World-space debug text (call after update() each frame). */
+  label(x: number, y: number, text: string, color = '#ffffff') {
+    let t = this.labels[this.labelsUsed];
+    if (!t) {
+      t = this.scene.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '11px', color: '#fff' }).setOrigin(0.5, 1);
+      t.setStroke('#000', 3);
+      t.setDepth(1001);
+      this.worldLayer.add(t);
+      this.labels.push(t);
+    }
+    this.labelsUsed++;
+    t.setVisible(true).setPosition(x, y).setText(text).setColor(color);
+  }
+
+  endFrame() {
+    for (let i = this.labelsUsed; i < this.labels.length; i++) this.labels[i].setVisible(false);
   }
 
   destroy() {

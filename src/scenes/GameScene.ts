@@ -20,6 +20,7 @@ import { FirstWeaponHint, nearestWeapon, shouldShowFirstWeaponHint } from '../re
 import { GameAudio } from '../audio/gameAudio';
 import { SoundIndicators, type IndicatorKind } from '../render/soundIndicators';
 import { vibrate } from '../input/haptics';
+import { assistAim } from '../systems/aimAssist';
 import { FpsMonitor, qualityLevel, stepDownQuality } from '../render/quality';
 import { killCharacter } from '../sim/combat';
 import { createRoundWorld, type RoundRules } from '../sim/round';
@@ -48,6 +49,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private debug!: DebugOverlay;
   private hint!: FirstWeaponHint;
+  private aimTargetBuf: Array<{ x: number; y: number }> = [];
   private lifetimeRuns = 0;
   private fog!: FogRenderer;
   private worldRenderer!: WorldRenderer;
@@ -218,6 +220,18 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('Pause');
   }
 
+  /** Enemies the player can currently see (aim assist never pulls toward someone hidden). */
+  private aimTargets(): Array<{ x: number; y: number }> {
+    const out = this.aimTargetBuf;
+    out.length = 0;
+    const w = this.world;
+    for (const c of w.chars) {
+      if (c === w.player || !c.alive || c.kind === 'dummy') continue;
+      if (w.isVisibleToPlayer(c.x, c.y, c.radius)) out.push(c);
+    }
+    return out;
+  }
+
   private shake(ms: number, intensity: number) {
     if (settings().get().screenShake && intensity > 0) this.cameras.main.shake(ms, intensity);
   }
@@ -360,7 +374,10 @@ export class GameScene extends Phaser.Scene {
     cmd.swap = !locked && frame.swapPressed;
     cmd.aimDistance = frame.aimDistance;
     if (locked) cmd.aimAngle = null;
-    else if (frame.aimX !== 0 || frame.aimY !== 0) cmd.aimAngle = Math.atan2(frame.aimY, frame.aimX);
+    else if (frame.aimX !== 0 || frame.aimY !== 0) {
+      cmd.aimAngle = Math.atan2(frame.aimY, frame.aimX);
+      if (frame.touchAim && settings().get().aimAssist) cmd.aimAngle = assistAim(cmd.aimAngle, p.x, p.y, this.aimTargets());
+    }
     else if (frame.moveX !== 0 || frame.moveY !== 0) cmd.aimAngle = Math.atan2(frame.moveY, frame.moveX);
     else cmd.aimAngle = null;
 

@@ -60,7 +60,7 @@ export class SettingsScene extends Phaser.Scene {
         paintMeters();
       });
     };
-    const toggle = (x: number, i: number, label: string, key: 'screenShake' | 'vibration') => {
+    const toggle = (x: number, i: number, label: string, key: 'screenShake' | 'vibration' | 'aimAssist') => {
       row(x, i, label);
       const b = makeButton(this, ctrlX(x), rowY(i), s.get()[key] ? 'On' : 'Off', () => {
         s.set(key, !s.get()[key]);
@@ -88,9 +88,9 @@ export class SettingsScene extends Phaser.Scene {
     choice(rightX, 0, 'Joystick size', 'joystickSize', SIZES);
     choice(rightX, 1, 'Touch controls', 'touchControls', TOUCH);
     this.add
-      .text(rightX - colW / 2, rowY(2) - px(2), 'Auto shows the sticks on touch screens.', textStyle(12, COLORS.dim, false))
-      .setOrigin(0, 0.5)
-      .setWordWrapWidth(colW);
+      .text(rightX - colW / 2, rowY(1) + px(16), 'Auto = sticks on touch screens', textStyle(11, COLORS.dim, false))
+      .setOrigin(0, 0.5);
+    toggle(rightX, 2, 'Aim assist (touch)', 'aimAssist');
     paintMeters();
 
     const reset = makeButton(this, rightX, rowY(3), data.resetDone ? 'Stats reset' : 'Reset stats…', () => {

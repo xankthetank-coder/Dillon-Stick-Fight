@@ -10,6 +10,7 @@ export interface Settings {
   vibration: boolean;
   joystickSize: JoystickSize;
   touchControls: TouchControlsMode;
+  aimAssist: boolean;
 }
 
 export const SETTINGS_KEY = 'dsg.settings';
@@ -23,6 +24,7 @@ export function defaultSettings(): Settings {
     vibration: true,
     joystickSize: 'medium',
     touchControls: 'auto',
+    aimAssist: true,
   };
 }
 
@@ -36,6 +38,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     vibration: bool(o.vibration, d.vibration),
     joystickSize: oneOf(o.joystickSize, ['small', 'medium', 'large'] as const, d.joystickSize),
     touchControls: oneOf(o.touchControls, ['auto', 'on', 'off'] as const, d.touchControls),
+    aimAssist: bool(o.aimAssist, d.aimAssist),
   };
 }
 

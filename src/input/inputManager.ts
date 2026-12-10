@@ -37,7 +37,7 @@ export class InputManager {
   read(px: number, py: number, camera: Phaser.Cameras.Scene2D.Camera): InputFrame {
     const f = this.frame;
     f.moveX = f.moveY = f.aimX = f.aimY = f.aimDistance = 0;
-    f.attack = f.swapPressed = f.pausePressed = false;
+    f.attack = f.swapPressed = f.pausePressed = f.touchAim = false;
     this.kbm.read(f, px, py, camera);
     if (this.touch.anyActive) {
       // Touch wins over a stale mouse aim.
@@ -46,6 +46,7 @@ export class InputManager {
         f.attack = false;
       }
       this.touch.read(f);
+      f.touchAim = this.touch.right.active && (f.aimX !== 0 || f.aimY !== 0);
     }
     if (this.queuedSwap) f.swapPressed = true;
     if (this.queuedPause) f.pausePressed = true;

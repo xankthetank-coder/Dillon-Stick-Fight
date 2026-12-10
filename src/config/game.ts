@@ -208,3 +208,13 @@ export const HINTS = {
   arrowDistance: 40,
   color: 0xffd447,
 } as const;
+
+/** Touch-only aim assist: the right stick's aim bends gently toward a visible enemy near the aim line. */
+export const AIM_ASSIST = {
+  /** Enemies within this angle of the stick direction are candidates. */
+  maxAngleDeg: 14,
+  /** Fraction of the angle gap closed toward the target; fades to 0 at the edge of the cone. */
+  strength: 0.55,
+  /** World px. */
+  range: 520,
+} as const;

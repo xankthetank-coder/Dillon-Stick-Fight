@@ -276,3 +276,16 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
   including the in-game Pause and Swap buttons; before, the uncovered part of Swap started the aim stick.
 - The smoke test now taps buttons near their bottom-right corners instead of their centres, so this can't
   come back unnoticed.
+
+## Fix — black screen after rotating on some Android browsers
+
+- Chromium-based browsers can hand back an already-lost WebGL context after the GPU resets, and keep doing so
+  until the browser restarts. Phaser throws `WebGL unsupported` on that, which left a permanent black screen.
+  The game now checks WebGL before starting and falls back to the Canvas renderer.
+- If WebGL is lost mid-session, the game reloads as soon as the browser restores it. If that takes too long,
+  a "Graphics were reset" screen offers a Reload button.
+- Any uncaught error now shows on screen with a Reload button instead of a frozen or black page.
+  Pull-to-refresh is disabled in-game, so the page needs its own way out.
+- Resizing ignores the bogus near-zero window sizes some phones report mid-rotation, and re-checks the size
+  a few times after rotating or returning to the tab.
+- New e2e test: startup with a pre-lost WebGL context falls back to Canvas without errors.

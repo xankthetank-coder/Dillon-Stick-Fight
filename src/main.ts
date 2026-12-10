@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_TITLE, PERF } from './config/game';
 import { getDpr } from './render/display';
 import { audio, installAudioUnlock } from './audio/engine';
+import { installErrorScreen, watchContextLoss, webglUsable } from './render/fatal';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -14,6 +15,7 @@ import { HighScoresScene } from './scenes/HighScoresScene';
 import { HowToPlayScene } from './scenes/HowToPlayScene';
 
 document.title = GAME_TITLE;
+installErrorScreen();
 installAudioUnlock();
 
 // Block browser gestures that fight with the game: scrolling, pinch/double-tap zoom, long-press menus.
@@ -44,8 +46,10 @@ document.addEventListener(
 );
 
 const dpr = getDpr();
+const useWebGL = webglUsable();
+if (!useWebGL) console.info('[render] WebGL unavailable; using the Canvas renderer');
 const game = new Phaser.Game({
-  type: Phaser.AUTO,
+  type: useWebGL ? Phaser.WEBGL : Phaser.CANVAS,
   parent: 'game',
   title: GAME_TITLE,
   backgroundColor: '#0b0c10',
@@ -61,6 +65,9 @@ const game = new Phaser.Game({
 });
 
 function fitToWindow() {
+  // Mid-rotation, some phones briefly report a zero or tiny window. Resizing the canvas to that can
+  // break rendering, so wait for a real size (the follow-up checks below will catch it).
+  if (window.innerWidth < 100 || window.innerHeight < 100) return;
   const d = getDpr();
   const w = Math.round(window.innerWidth * d);
   const h = Math.round(window.innerHeight * d);
@@ -73,10 +80,24 @@ const scheduleFit = () => {
   resizeTimer = window.setTimeout(fitToWindow, 60);
 };
 window.addEventListener('resize', scheduleFit);
-window.addEventListener('orientationchange', scheduleFit);
+window.addEventListener('orientationchange', () => {
+  scheduleFit();
+  // Android and iOS can settle on the final size after the last resize event; check again once it has.
+  for (const ms of [300, 800, 1500]) window.setTimeout(fitToWindow, ms);
+});
+// Some browsers rotate without a usable orientationchange event; screen.orientation covers them.
+screen.orientation?.addEventListener?.('change', () => {
+  for (const ms of [60, 300, 800, 1500]) window.setTimeout(fitToWindow, ms);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) window.setTimeout(fitToWindow, 100);
+});
 window.visualViewport?.addEventListener('resize', scheduleFit);
 
 (window as unknown as { __dsgGame?: Phaser.Game }).__dsgGame = game;
+game.events.once(Phaser.Core.Events.READY, () => {
+  if (game.canvas) watchContextLoss(game.canvas);
+});
 (window as unknown as { __dsgAudio?: unknown }).__dsgAudio = audio(); // for tests/debugging
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

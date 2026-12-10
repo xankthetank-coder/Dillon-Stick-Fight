@@ -52,3 +52,22 @@ test('boots to the title screen and starts a game', async ({ page }) => {
   expect(await page.evaluate(() => (window as GameWindow).__dsgAudio?.ctx?.state)).toBe('running');
   expect(errors).toEqual([]);
 });
+
+test('falls back to the Canvas renderer when WebGL comes back already lost', async ({ page }) => {
+  // Chromium hands out pre-lost WebGL contexts after GPU crashes; Phaser throws on those.
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+      const gl = (orig as (...a: unknown[]) => RenderingContext | null).call(this, type, ...args);
+      if (gl && /webgl/i.test(type)) (gl as WebGLRenderingContext).isContextLost = () => true;
+      return gl;
+    } as typeof orig;
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as GameWindow).__dsgReady === true, null, { timeout: 20_000 });
+  // Phaser.CANVAS === 1
+  expect(await page.evaluate(() => (window as unknown as { __dsgGame: { config: { renderType: number } } }).__dsgGame.config.renderType)).toBe(1);
+  expect(errors).toEqual([]);
+});

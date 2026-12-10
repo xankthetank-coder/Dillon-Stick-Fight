@@ -8,6 +8,28 @@ live site is unchanged. Each improvement is its own commit, so you can keep or d
 
 Each entry was checked before pushing: unit tests, type check, production build, and the phone-viewport e2e test.
 
+## Morning summary
+
+Five improvements are ready to review; two planned items were skipped, with the reasons in their entries
+below. The live site is unchanged: everything is on `claude/magical-lovelace-1utda1`, and all unit tests,
+the type check, the build and the phone-viewport e2e tests pass at the final commit.
+
+| # | Change | Kind | Worth testing by hand? |
+|---|---|---|---|
+| 1 | "New version ready" banner with Refresh | quality of life | Only once it's live (needs a later deploy to see) |
+| 2 | Updates download ~55 KB instead of ~375 KB | speed | No; invisible |
+| 3 | Round-1 arrow + tip pointing to the nearest weapon (first 3 runs) | new-player help | Yes: Settings → Reset stats, start a game, wait 3 s |
+| 4 | Gentle aim assist on the touch aim stick (Settings toggle, on by default) | **gameplay feel** | **Yes, the main one to judge** |
+| 5 | Real weight-bench art in Birch Lane's gym | art | Optional (round 4+) |
+| 6 | Pause screen after rotating | skipped | No bug found |
+| 7 | Sprites for fire/smoke | skipped | Measured: no real gain |
+
+**To review on your phone without touching the live site:** ask me for a preview build. I can publish this
+branch somewhere temporary, or you can run `npm run dev` locally.
+
+**To decide:** tell me which numbers to keep. For example, "keep all", or "keep 1, 2, 3, 5, drop 4".
+Dropped items get revert commits. Then I open a PR to `main` and merge it when you say so.
+
 ## Plan (worked top to bottom, one about every 45 minutes)
 
 1. **"Update available" prompt.** When a new version is deployed, show a small banner with a Refresh button,
@@ -109,3 +131,12 @@ Each entry was checked before pushing: unit tests, type check, production build,
   the darkness layer.
 - **Decision:** nothing to change, so no commit. Working code isn't touched for a problem that doesn't
   reproduce.
+
+### 7. Sprites for fire and smoke — skipped (not worth it)
+
+- **Measured first:** the worst case in Playwright, with two flamethrowers firing and an explosion every
+  half second, over 300 frames: drawing flames took **0.008 ms** per frame, and all particles, smoke and
+  sparks (up to 83 at once) took **0.035 ms**.
+- **Decision:** that's under 1% of a phone's 16.7 ms frame budget, and the shapes are already batched on
+  the GPU. Rewriting them as sprites would add code and risk the fire looking different, for no
+  measurable gain, so it isn't worth doing.

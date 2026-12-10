@@ -111,7 +111,8 @@ export const NAV = {
   /** Navigation grid cell size (world px). */
   cellSize: 16,
   /** Clearance radius used when marking cells walkable (a little under the body radius). */
-  clearance: 14,
+  /** Must be at least the character radius, or paths go through gaps nobody fits through. */
+  clearance: 16,
   /** A* gives up after expanding this many nodes. */
   maxExpansions: 12000,
 } as const;

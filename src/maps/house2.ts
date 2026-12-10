@@ -79,7 +79,7 @@ export const house2: MapDef = {
     { kind: 'car', rect: rect(70, 230, 150, 280), blocksVision: true, color: 0xb6453d },
     { kind: 'workbench', rect: rect(300, 24, 200, 50), blocksVision: false },
     { kind: 'shelf', rect: rect(24, 24, 160, 40), blocksVision: true },
-    { kind: 'shelf', rect: rect(460, 160, 40, 170), blocksVision: true },
+    { kind: 'shelf', rect: rect(460, 262, 40, 160), blocksVision: true }, // below the kitchen doorway
     { kind: 'crate', rect: rect(330, 380, 56, 56), blocksVision: false },
     { kind: 'crate', rect: rect(390, 400, 50, 50), blocksVision: false },
     // Kitchen
@@ -112,8 +112,8 @@ export const house2: MapDef = {
     // Gym
     { kind: 'bench', rect: rect(100, 660, 180, 44), blocksVision: false },
     { kind: 'bench', rect: rect(100, 800, 180, 44), blocksVision: false, color: 0x1f3f8a },
-    { kind: 'rack', rect: rect(460, 600, 40, 170), blocksVision: true },
-    { kind: 'crate', rect: rect(360, 860, 60, 60), blocksVision: false },
+    { kind: 'rack', rect: rect(460, 776, 40, 160), blocksVision: true }, // below the courtyard doorway
+    { kind: 'crate', rect: rect(300, 880, 56, 56), blocksVision: false },
     // Library: bookcase aisles
     { kind: 'bookcase', rect: rect(1560, 470, 40, 190), blocksVision: true },
     { kind: 'bookcase', rect: rect(1680, 470, 40, 190), blocksVision: true },
@@ -135,7 +135,7 @@ export const house2: MapDef = {
     { kind: 'tv', rect: rect(720, 1310, 200, 28), blocksVision: false },
     { kind: 'bookcase', rect: rect(540, 900, 40, 160), blocksVision: true },
     { kind: 'bookcase', rect: rect(1400, 1150, 44, 170), blocksVision: true },
-    { kind: 'cabinet', rect: rect(1200, 880, 120, 44), blocksVision: true },
+    { kind: 'cabinet', rect: rect(940, 876, 120, 44), blocksVision: true }, // between the two patio doors
     { kind: 'plant', rect: rect(1420, 880, 40, 40), blocksVision: false },
     // Sunroom
     { kind: 'plant', rect: rect(1500, 1290, 44, 44), blocksVision: false },

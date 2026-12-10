@@ -26,4 +26,18 @@ Each entry was checked before pushing: unit tests, type check, production build,
 
 ## Done
 
-_Nothing yet: entries are added here as each one lands._
+
+### 1. "Update available" banner — `7d9602a`
+
+- **What:** when a new version is deployed, a small "New version ready [Refresh] [×]" banner appears at the
+  bottom of the screen.
+- **When:** only on menu screens; it waits during a fight or the pause menu, because a refresh ends the run.
+  An open tab checks for new versions every 30 minutes and whenever you come back to it.
+- **Why:** before, getting an update could take closing tabs or clearing site data. Now one tap does it.
+- **How to try it:** after this is live, leave the game open on the title screen while a later change
+  deploys. Or come back to the tab after a deploy: the banner appears within a few seconds.
+- **Tested:** unit tests for when it may show, plus a real service-worker update in Playwright. The banner
+  was held during a fight, appeared on the title screen, Refresh reloaded the page, and it was gone after
+  the reload.
+- **Risk:** low. Dismissing with × hides it until the next update. If the service worker isn't available
+  (private mode in some browsers), nothing happens.

@@ -22,7 +22,7 @@ export function applyDamage(
   opts: DamageOptions = {},
 ): number {
   if (!target.alive || amount <= 0) return 0;
-  const immune = target.kind === 'player' && world.godMode;
+  const immune = target.kind === 'player' && (world.godMode || world.playerInvulnerable);
   const dealt = immune ? 0 : Math.min(target.hp, amount);
   if (!immune) target.hp -= amount;
   target.hitFlash = 1;

@@ -6,6 +6,22 @@ type G = Phaser.GameObjects.Graphics;
 export const ART_BOX = { minX: -16, minY: -20, w: 80, h: 40 } as const;
 const BAKE_SCALE = 2;
 
+/** Approximate drawn length of each weapon (for fitting icons). */
+const ART_LENGTH: Record<string, number> = {
+  pan: 37, broom: 62, knife: 25, bat: 41, machete: 43, axe: 40, chainsaw: 52, nailgun: 26, pistol: 23,
+  crossbow: 38, smg: 32, shotgun: 51, grenadeLauncher: 34, flamethrower: 40,
+};
+
+/** Scale that makes a weapon's art about `targetLen` world px long (capped). */
+export function fitScale(id: string, targetLen: number, max = 1.3): number {
+  return Math.min(max, targetLen / (ART_LENGTH[id] ?? 40));
+}
+
+/** Left edge offset so a fitted icon can be centred: returns the art's centre x relative to the grip. */
+export function artCenterX(id: string): number {
+  return (ART_LENGTH[id] ?? 40) / 2 - 6;
+}
+
 export function weaponTextureKey(id: string) {
   return `w-${id}`;
 }

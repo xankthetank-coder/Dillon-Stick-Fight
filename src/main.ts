@@ -5,6 +5,8 @@ import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
 import { TitleScene } from './scenes/TitleScene';
+import { RoundClearScene } from './scenes/RoundClearScene';
+import { GameOverScene } from './scenes/GameOverScene';
 
 document.title = GAME_TITLE;
 
@@ -48,7 +50,7 @@ const game = new Phaser.Game({
   render: { antialias: true, powerPreference: 'high-performance' },
   fps: { target: 60 },
   disableContextMenu: true,
-  scene: [BootScene, TitleScene, GameScene, PauseScene],
+  scene: [BootScene, TitleScene, GameScene, PauseScene, RoundClearScene, GameOverScene],
 });
 
 function fitToWindow() {

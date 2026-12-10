@@ -1,27 +1,39 @@
 import Phaser from 'phaser';
 import { DISPLAY } from '../config/game';
+import { ROUNDS, mapIdForRound } from '../config/rounds';
+import { SPAWNABLE_WEAPONS, WEAPONS } from '../config/weapons';
 import { InputManager } from '../input/inputManager';
-import { getMapDef } from '../maps';
+import { MAPS, getMapDef } from '../maps';
 import { loadMap, type GameMap } from '../maps/loader';
 import { DebugOverlay, debugFlags } from '../render/debugOverlay';
 import { getDpr, isPortrait, isTouchDevice, safeAreaGamePx } from '../render/display';
 import { Hud } from '../render/hud';
-import { createMapImage } from '../render/mapRenderer';
 import { FogRenderer } from '../render/lighting';
-import { WorldRenderer } from '../render/worldRenderer';
-import { World, type PlayerCommand } from '../sim/world';
+import { createMapImage } from '../render/mapRenderer';
 import { px } from '../render/ui';
-import { SPAWNABLE_WEAPONS, WEAPONS } from '../config/weapons';
+import { WorldRenderer } from '../render/worldRenderer';
+import type { WeaponInstance } from '../sim/entities';
+import type { GameEvent } from '../sim/events';
 import { makeWeapon } from '../sim/pickups';
-import { DEFAULT_SKILL } from '../systems/ai';
+import { killCharacter } from '../sim/combat';
+import { createRoundWorld, type RoundRules } from '../sim/round';
+import type { PlayerCommand, World } from '../sim/world';
+import { RunStatsTracker, newRunStats, type RunStats } from '../stats/runStats';
 
 export interface GameSceneData {
   round?: number;
+  run?: RunStats;
+  carry?: WeaponInstance | null;
 }
+
+const MULTI_KILL_NAMES = ['', '', 'DOUBLE KILL!', 'TRIPLE KILL!', 'QUAD KILL!', 'RAMPAGE!'];
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
+  private rules!: RoundRules;
   private map!: GameMap;
+  private run!: RunStats;
+  private tracker!: RunStatsTracker;
   private worldLayer!: Phaser.GameObjects.Layer;
   private uiLayer!: Phaser.GameObjects.Layer;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
@@ -35,22 +47,35 @@ export class GameScene extends Phaser.Scene {
   private cmd: PlayerCommand = { moveX: 0, moveY: 0, aimAngle: null, aimDistance: 0, attack: false, swap: false };
   private lastMultiTouch = 0;
   private debugWeaponIdx = 0;
+  private debugRound = 1;
+  /** Real-time slow motion: remaining seconds and scale. */
+  private slowMo = 0;
+  private slowMoScale = 1;
+  private endAction: (() => void) | null = null;
 
   constructor() {
     super('Game');
   }
 
-  create(_data: GameSceneData) {
-    this.map = loadMap(getMapDef('house1'));
-    this.world = new World({ map: this.map });
-    this.world.botsActive = false;
-    this.world.activateOnPlayerPickup = true;
-    for (let i = 0; i < 3; i++) this.world.addBot(i, 0.6, DEFAULT_SKILL, true);
+  create(data: GameSceneData) {
+    const round = Math.max(1, data.round ?? 1);
+    this.run = data.run ?? newRunStats();
+    this.run.roundReached = round;
+    this.debugRound = round;
+    this.slowMo = 0;
+    this.slowMoScale = 1;
+    this.endAction = null;
+
+    this.map = loadMap(getMapDef(mapIdForRound(round, MAPS.map((m) => m.id))));
+    const created = createRoundWorld(this.map, round, data.carry ?? null);
+    this.world = created.world;
+    this.rules = created.rules;
+    this.world.godMode = debugFlags.invincible;
+    this.tracker = new RunStatsTracker(this.run, this.world.player.id, (id) => this.world.charById(id)?.name ?? null);
 
     this.worldLayer = this.add.layer();
     this.uiLayer = this.add.layer();
-    const mapImg = createMapImage(this, this.map);
-    this.worldLayer.add(mapImg);
+    this.worldLayer.add(createMapImage(this, this.map));
     this.worldRenderer = new WorldRenderer(this, this.worldLayer, this.world);
 
     this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
@@ -64,7 +89,31 @@ export class GameScene extends Phaser.Scene {
       onPause: () => this.inputs.queuePause(),
       onSwap: () => this.inputs.queueSwap(),
     });
-    this.debug = new DebugOverlay(this, this.worldLayer, this.uiLayer, [
+    this.debug = new DebugOverlay(this, this.worldLayer, this.uiLayer, this.debugActions());
+
+    this.input.keyboard?.on('keydown-BACKTICK', () => this.debug.toggle());
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch) return;
+      const down = this.input.manager.pointers.filter((q) => q.isDown && q.wasTouch).length;
+      if (down >= 3 && this.time.now - this.lastMultiTouch > 600) {
+        this.lastMultiTouch = this.time.now;
+        this.inputs.touch.releaseAll();
+        this.debug.toggle();
+      }
+    });
+
+    this.camX = this.world.player.x;
+    this.camY = this.world.player.y;
+    this.layout();
+    this.scale.on('resize', this.layout, this);
+    this.events.once('shutdown', () => this.cleanup());
+    this.events.on('resume', () => this.inputs.touch.releaseAll());
+
+    if (round === 1) this.hud.banner('Grab a weapon!', '#ffffff', 1.6, 30);
+  }
+
+  private debugActions() {
+    return [
       DebugOverlay.flagToggle('hitboxes', 'Hitbox'),
       DebugOverlay.flagToggle('vision', 'Vision'),
       DebugOverlay.flagToggle('seeAll', 'See all'),
@@ -95,26 +144,20 @@ export class GameScene extends Phaser.Scene {
           this.world.addDummy(p.x + Math.cos(p.facing) * 70, p.y + Math.sin(p.facing) * 70);
         },
       },
-    ]);
-    this.world.godMode = debugFlags.invincible;
+      { label: () => 'Kill a bot', onClick: () => this.debugKillBot() },
+      { label: () => `Round: ${this.debugRound}  (+)`, onClick: () => this.debugRound++ },
+      { label: () => 'Round (-)', onClick: () => (this.debugRound = Math.max(1, this.debugRound - 1)) },
+      {
+        label: () => `Go to round ${this.debugRound}`,
+        onClick: () => this.scene.restart({ round: this.debugRound, run: this.run, carry: this.world.player.weapon }),
+      },
+    ];
+  }
 
-    this.input.keyboard?.on('keydown-BACKTICK', () => this.debug.toggle());
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!p.wasTouch) return;
-      const down = this.input.manager.pointers.filter((q) => q.isDown && q.wasTouch).length;
-      if (down >= 3 && this.time.now - this.lastMultiTouch > 600) {
-        this.lastMultiTouch = this.time.now;
-        this.inputs.touch.releaseAll();
-        this.debug.toggle();
-      }
-    });
-
-    this.camX = this.world.player.x;
-    this.camY = this.world.player.y;
-    this.layout();
-    this.scale.on('resize', this.layout, this);
-    this.events.once('shutdown', () => this.cleanup());
-    this.events.on('resume', () => this.inputs.touch.releaseAll());
+  /** Debug: kill a random living bot, credited to the player. */
+  debugKillBot() {
+    const b = this.world.chars.find((c) => c.kind === 'bot' && c.alive);
+    if (b) killCharacter(this.world, b, this.world.player, this.world.player.weapon?.id ?? 'fists', this.world.player.facing, 300, false);
   }
 
   private cleanup() {
@@ -140,9 +183,57 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openPause() {
+    if (this.endAction) return;
     this.inputs.touch.releaseAll();
     this.scene.pause();
     this.scene.launch('Pause');
+  }
+
+  private handleEvent(e: GameEvent) {
+    this.worldRenderer.effects.handle(e);
+    this.tracker.consume(e, this.world.time);
+    const w = this.world;
+    switch (e.type) {
+      case 'activate':
+        this.hud.banner('FIGHT!', '#ff5a4f', 0.8, 66);
+        break;
+      case 'countdown':
+        this.hud.banner(String(e.n), '#ffffff', 0.45, 72);
+        break;
+      case 'multiKill':
+        this.hud.banner(MULTI_KILL_NAMES[Math.min(e.count, MULTI_KILL_NAMES.length - 1)], '#ffd447', 0.9, 40);
+        break;
+      case 'death': {
+        const victim = w.charById(e.id);
+        const killer = w.charById(e.killerId);
+        if (victim && victim.kind !== 'dummy') {
+          const kName = killer ? (killer === victim ? '' : killer.name) : '';
+          this.hud.addKill(kName, killer ? killer.color : 0xffffff, e.weapon, victim.name, victim.color);
+        }
+        break;
+      }
+      case 'roundClear':
+        this.startSlowMo(ROUNDS.finalKillSlowMo.scale, ROUNDS.finalKillSlowMo.duration, () => {
+          this.run.roundsCleared = Math.max(this.run.roundsCleared, this.rules.round);
+          this.scene.start('RoundClear', { summary: this.rules.summary(), run: this.run });
+        });
+        break;
+      case 'playerDied':
+        this.startSlowMo(ROUNDS.deathSlowMo.scale, ROUNDS.deathSlowMo.duration, () => {
+          this.scene.start('GameOver', { run: this.run });
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  private startSlowMo(scale: number, duration: number, then: () => void) {
+    if (this.endAction) return;
+    this.slowMo = duration;
+    this.slowMoScale = scale;
+    this.endAction = then;
+    this.inputs.touch.releaseAll();
   }
 
   override update(_time: number, deltaMs: number) {
@@ -150,7 +241,19 @@ export class GameScene extends Phaser.Scene {
       this.openPause();
       return;
     }
-    const dt = Math.min(deltaMs / 1000, 1 / 20) * (debugFlags.slowMo ? 0.3 : 1);
+    const realDt = Math.min(deltaMs / 1000, 1 / 20);
+    let scale = debugFlags.slowMo ? 0.3 : 1;
+    if (this.endAction) {
+      this.slowMo -= realDt;
+      scale *= this.slowMoScale;
+      if (this.slowMo <= 0) {
+        const action = this.endAction;
+        this.endAction = null;
+        action();
+        return;
+      }
+    }
+    const dt = realDt * scale;
     const p = this.world.player;
     const frame = this.inputs.read(p.x, p.y, this.cameras.main);
     if (frame.pausePressed) {
@@ -158,60 +261,58 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const cmd = this.cmd;
-    cmd.moveX = frame.moveX;
-    cmd.moveY = frame.moveY;
-    cmd.attack = frame.attack;
-    cmd.swap = frame.swapPressed;
+    const locked = this.endAction !== null;
+    cmd.moveX = locked ? 0 : frame.moveX;
+    cmd.moveY = locked ? 0 : frame.moveY;
+    cmd.attack = !locked && frame.attack;
+    cmd.swap = !locked && frame.swapPressed;
     cmd.aimDistance = frame.aimDistance;
-    if (frame.aimX !== 0 || frame.aimY !== 0) cmd.aimAngle = Math.atan2(frame.aimY, frame.aimX);
+    if (locked) cmd.aimAngle = null;
+    else if (frame.aimX !== 0 || frame.aimY !== 0) cmd.aimAngle = Math.atan2(frame.aimY, frame.aimX);
     else if (frame.moveX !== 0 || frame.moveY !== 0) cmd.aimAngle = Math.atan2(frame.moveY, frame.moveX);
     else cmd.aimAngle = null;
 
     this.world.update(dt, cmd);
-    for (const e of this.world.drainEvents()) {
-      this.worldRenderer.effects.handle(e);
-      if (e.type === 'activate') this.hud.banner('FIGHT!', '#ff5a4f', 0.9, 64);
-    }
+    if (this.rules.phase === 'fight') this.tracker.addTime(dt);
+    for (const e of this.world.drainEvents()) this.handleEvent(e);
     this.worldRenderer.effects.update(dt);
 
     this.updateCamera();
     this.cameras.main.preRender();
     this.worldRenderer.seeAll = debugFlags.enabled && debugFlags.seeAll;
     this.worldRenderer.render(this.time.now / 1000);
-    this.hud.update(p, dt);
+    this.hud.update(p, realDt);
+    this.hud.setRound(this.rules.round, this.rules.playerKills, this.rules.killTarget);
     const cand = this.world.playerSwapCandidate();
-    this.hud.setSwap(cand && cand.weapon ? `Swap: ${WEAPONS[cand.weapon.id].name}` : null);
+    this.hud.setSwap(cand && cand.weapon && !locked ? `Swap: ${WEAPONS[cand.weapon.id].name}` : null);
+    const room = this.map.roomAt(p.x, p.y);
+    this.hud.setRoom(room ? room.name : '');
     this.fog.enabled = !(debugFlags.enabled && debugFlags.seeAll);
     this.fog.remember(this.world.vision);
     this.fog.render(this.cameras.main, [this.world.vision], []);
-    const room = this.map.roomAt(p.x, p.y);
-    this.hud.setRoom(room ? room.name : '');
     const w = this.scale.width;
     const h = this.scale.height;
-    this.inputs.touch.draw(this.inputs.touchControlsVisible(), { x: px(110), y: h - px(100) }, { x: w - px(110), y: h - px(100) });
+    this.inputs.touch.draw(this.inputs.touchControlsVisible() && !locked, { x: px(110), y: h - px(100) }, { x: w - px(110), y: h - px(100) });
 
     this.debug.update(deltaMs);
-    if (debugFlags.enabled && debugFlags.hitboxes) {
-      const g = this.debug.gfx;
+    if (debugFlags.enabled) this.drawDebug();
+  }
+
+  private drawDebug() {
+    const g = this.debug.gfx;
+    const w = this.world;
+    if (debugFlags.hitboxes) {
       g.lineStyle(1, 0xff00ff, 0.8);
       for (const o of this.map.obstacles) g.strokeRect(o.rect.x, o.rect.y, o.rect.w, o.rect.h);
       g.lineStyle(1, 0x00ffff, 1);
-      for (const c of this.world.chars) if (c.alive) g.strokeCircle(c.x, c.y, c.radius);
+      for (const c of w.chars) if (c.alive) g.strokeCircle(c.x, c.y, c.radius);
     }
-    if (debugFlags.enabled) this.drawAiDebug();
-    if (debugFlags.enabled && debugFlags.vision) {
-      const g = this.debug.gfx;
-      const v = this.world.vision;
+    if (debugFlags.vision) {
       g.lineStyle(1.5, 0xffff00, 0.9);
-      g.strokePoints(v.cone, true);
+      g.strokePoints(w.vision.cone, true);
       g.lineStyle(1, 0x00ff88, 0.9);
-      g.strokePoints(v.aware, true);
+      g.strokePoints(w.vision.aware, true);
     }
-  }
-
-  private drawAiDebug() {
-    const g = this.debug.gfx;
-    const w = this.world;
     if (debugFlags.navGrid) {
       const nav = w.nav;
       const view = this.cameras.main.worldView;

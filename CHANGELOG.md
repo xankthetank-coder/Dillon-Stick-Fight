@@ -89,3 +89,32 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 
 ### Decisions
 - Hitting a passive bot also wakes everyone up (otherwise the player could farm free kills with fists).
+
+## Milestone 5 — Round loop
+
+- `config/difficulty.ts`: `getDifficulty(round)` — a pure, capped function of the round number: kill target
+  (5, +1/round, max 15), bot count (3, +1/round, max 8), bot HP (60% → 150% of the player's), reaction time
+  (700 → 150 ms), aim error (20° → 3°), turn speed, flank chance, retreat-to-heal and health-kit hunting from
+  round 4, full map knowledge from round 8, starting weapons (tier 1 from round 4, tier 2 from 7, tier 3 from
+  10) and weapon-spawn tier weights that shift toward higher tiers. Unit tested.
+- `config/rounds.ts`: refill-on-carry flag, countdown length, slow-mo settings, multi-kill window, and
+  `mapIdForRound` (houses rotate every 3 rounds).
+- `sim/round.ts`: round phases (passive → fight in round 1; 3-2-1 countdown → FIGHT! from round 2),
+  player-only kill counting (bots still fight each other), multi-kill events, round clear (player becomes
+  invulnerable during the slow-mo), one life per round, and a round summary.
+- Round 2+: full HP, the weapon held at the end of the previous round, refilled.
+- Final kill → slow motion → Round Clear screen (kills, time, damage taken/dealt, weapon used, weapon being
+  carried) → next round. Death → slow motion → Game Over screen (round reached + run stats) with Play Again
+  and Main Menu.
+- `stats/runStats.ts`: per-run tracking from world events — kills, kills by weapon, damage dealt/taken, shots
+  fired/hit (per trigger pull), time survived, best multi-kill, what killed you.
+- HUD: always-visible "Round N   Kills x/y", kill feed (killer · weapon icon · victim), FIGHT!/countdown and
+  DOUBLE/TRIPLE KILL! callouts.
+- Debug: kill a bot, jump to any round.
+- Unit tests: round phases, countdown, carry-over refill, kill counting, clear, defeat, starting weapons,
+  run stats.
+
+### Decisions
+- From round 2 the countdown always runs (even if the player's carried weapon ran dry and they're on fists).
+  During the countdown nobody can attack and bots are passive.
+- The "weapon used" on Round Clear is the weapon with the most kills that round.

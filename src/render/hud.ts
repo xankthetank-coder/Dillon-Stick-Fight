@@ -3,7 +3,7 @@ import { TIER_COLORS, weaponDef } from '../config/weapons';
 import type { Character } from '../sim/entities';
 import type { Insets } from './display';
 import { COLORS, makeButton, px, textStyle, type Button } from './ui';
-import { setupWeaponImage } from './weaponArt';
+import { artCenterX, fitScale, setupWeaponImage } from './weaponArt';
 
 export interface HudCallbacks {
   onPause: () => void;
@@ -26,6 +26,9 @@ export class Hud {
   private bannerText: Phaser.GameObjects.Text;
   private bannerTween: Phaser.Tweens.Tween | null = null;
   private screen = { w: 0, h: 0 };
+  private roundText: Phaser.GameObjects.Text;
+  private feed: Array<{ row: Phaser.GameObjects.Container; killer: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; victim: Phaser.GameObjects.Text; ttl: number }> = [];
+  private feedAnchor = { x: 0, y: 0 };
 
   constructor(
     private scene: Phaser.Scene,
@@ -45,9 +48,21 @@ export class Hud {
     this.swapBtn.setVisible(false);
     this.roomText = scene.add.text(0, 0, '', textStyle(12, COLORS.dim)).setOrigin(0.5, 0);
     this.roomText.setStroke('#000', px(3));
+    this.roundText = scene.add.text(0, 0, '', textStyle(16)).setOrigin(0.5, 0);
+    this.roundText.setStroke('#000', px(4));
+    for (let i = 0; i < 4; i++) {
+      const killer = scene.add.text(0, 0, '', textStyle(12)).setOrigin(1, 0.5);
+      const icon = scene.add.image(0, 0, '__DEFAULT');
+      const victim = scene.add.text(0, 0, '', textStyle(12)).setOrigin(1, 0.5);
+      killer.setStroke('#000', px(3));
+      victim.setStroke('#000', px(3));
+      const row = scene.add.container(0, 0, [killer, icon, victim]).setVisible(false);
+      this.feed.push({ row, killer, icon, victim, ttl: 0 });
+      layer.add(row);
+    }
     this.bannerText = scene.add.text(0, 0, '', textStyle(54, COLORS.accentText)).setOrigin(0.5).setVisible(false);
     this.bannerText.setStroke('#000', px(8));
-    layer.add([this.bannerText, this.bars, this.hpText, this.weaponIcon, this.weaponText, this.ammoText, this.pauseBtn, this.swapBtn, this.roomText]);
+    layer.add([this.roundText, this.bannerText, this.bars, this.hpText, this.weaponIcon, this.weaponText, this.ammoText, this.pauseBtn, this.swapBtn, this.roomText]);
   }
 
   /** Big centred callout ("FIGHT!", countdown numbers, multi-kills). */
@@ -77,11 +92,55 @@ export class Hud {
     this.screen.w = w;
     this.screen.h = h;
     this.bannerText.setPosition(w / 2, h * 0.36);
+    this.roundText.setPosition(w / 2, safe.top + px(8));
+    this.feedAnchor.x = w - safe.right - px(10);
+    this.feedAnchor.y = safe.top + px(72);
     this.origin.x = safe.left + px(10);
     this.origin.y = safe.top + px(10);
     this.pauseBtn.setPosition(w - safe.right - px(32), safe.top + px(32));
     this.swapBtn.setPosition(w - safe.right - px(96), h - safe.bottom - px(210));
     this.roomText.setPosition(w / 2, h - safe.bottom - px(20));
+  }
+
+  setRound(round: number, kills: number, target: number) {
+    const t = `Round ${round}   Kills ${Math.min(kills, target)}/${target}`;
+    if (this.roundText.text !== t) this.roundText.setText(t);
+  }
+
+  /** Adds a line to the kill feed: killer [weapon icon] victim. */
+  addKill(killer: string, killerColor: number, weapon: string, victim: string, victimColor: number) {
+    // Shift rows down; reuse the oldest.
+    const last = this.feed.pop()!;
+    this.feed.unshift(last);
+    const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
+    last.killer.setText(killer).setColor(hex(killerColor));
+    last.victim.setText(victim).setColor(hex(victimColor));
+    if (weapon === 'fists' || weapon === 'burn') {
+      last.icon.setVisible(false);
+    } else {
+      setupWeaponImage(last.icon, weapon, px(fitScale(weapon, 28)));
+      last.icon.setVisible(true);
+    }
+    last.ttl = 4.5;
+    last.row.setVisible(true).setAlpha(1);
+  }
+
+  private layoutFeed(dt: number) {
+    let y = this.feedAnchor.y;
+    for (const f of this.feed) {
+      if (f.ttl <= 0) {
+        f.row.setVisible(false);
+        continue;
+      }
+      f.ttl -= dt;
+      f.row.setAlpha(Math.min(1, f.ttl / 0.5));
+      f.row.setPosition(this.feedAnchor.x, y);
+      f.victim.setPosition(0, 0);
+      const iconW = f.icon.visible ? px(36) : px(16);
+      f.icon.setPosition(-f.victim.width - px(30), 0);
+      f.killer.setPosition(-f.victim.width - iconW - px(6), 0);
+      y += px(20);
+    }
   }
 
   setRoom(name: string) {
@@ -94,6 +153,7 @@ export class Hud {
   }
 
   update(player: Character, dt: number) {
+    this.layoutFeed(dt);
     const { x, y } = this.origin;
     const g = this.bars;
     g.clear();
@@ -123,7 +183,8 @@ export class Hud {
       this.lastWeapon = id;
       if (id === 'fists') this.weaponIcon.setVisible(false);
       else {
-        setupWeaponImage(this.weaponIcon, id, px(0.62));
+        setupWeaponImage(this.weaponIcon, id, px(fitScale(id, 38)));
+        this.weaponIcon.setData('cx', artCenterX(id) * fitScale(id, 38));
         this.weaponIcon.setVisible(true);
       }
       this.weaponText.setText(def.name);
@@ -132,7 +193,7 @@ export class Hud {
       g.fillStyle(0xffffff, 0.9);
       g.fillCircle(x + px(16), wy, px(5));
       g.fillCircle(x + px(28), wy, px(5));
-    } else this.weaponIcon.setPosition(x + px(5), wy);
+    } else this.weaponIcon.setPosition(x + px(22) - px(this.weaponIcon.getData('cx') ?? 0), wy);
     this.weaponText.setPosition(x + px(54), wy - px(7));
     if (player.weapon && def.maxAmmo !== undefined) {
       const label = def.ammoLabel === 'fuel' ? 'Fuel' : 'Ammo';

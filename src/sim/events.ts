@@ -31,4 +31,8 @@ export type GameEvent =
   | { type: 'empty'; id: number; weapon: WeaponId; x: number; y: number }
   | { type: 'impact'; x: number; y: number; angle: number; surface: 'wall' | 'body' }
   | { type: 'spawn'; id: number; x: number; y: number }
-  | { type: 'activate' };
+  | { type: 'activate' }
+  | { type: 'countdown'; n: number }
+  | { type: 'multiKill'; count: number }
+  | { type: 'roundClear' }
+  | { type: 'playerDied'; killerId: number; weapon: WeaponId };

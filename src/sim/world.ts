@@ -14,6 +14,7 @@ import { rotateToward } from './vec';
 import { isCircleFree, resolveCircle } from '../systems/collision';
 import { brainActivate, brainOnDamaged, createBrain, resetBrain, updateBot, type BotSkill } from '../systems/ai';
 import { getNavGrid, type NavGrid } from '../systems/navgrid';
+import type { RoundRules } from './round';
 
 /** Abstract per-tick command for the player (built from InputFrame by the scene). */
 export interface PlayerCommand {
@@ -33,6 +34,8 @@ export interface WorldOptions {
   playerWeapon?: WeaponInstance | null;
   /** Spawn training dummies (testing). */
   dummies?: number;
+  /** Weapon spawn tier weights (index = tier). */
+  tierWeights?: readonly number[];
 }
 
 export interface NoiseEvent {
@@ -58,6 +61,9 @@ export class World {
   /** What the player can see this tick (cone + awareness circle). */
   vision: VisionShape;
   godMode = false;
+  /** Set after the round is won so the player can't die during the slow-mo. */
+  playerInvulnerable = false;
+  rules: RoundRules | null = null;
   attacksEnabled = true;
   /** Relative spawn weight per weapon tier (index = tier). */
   tierWeights: number[] = [0, 6, 3, 1.2, 0.4];
@@ -78,6 +84,7 @@ export class World {
     this.rng = new Rng(opts.seed);
     this.projectiles = createProjectilePool();
     this.nav = getNavGrid(this.map);
+    if (opts.tierWeights) this.tierWeights = [...opts.tierWeights];
     this.pickups = new PickupManager(this);
     const sp = this.map.def.playerSpawn;
     this.player = this.addCharacter('player', sp.x, sp.y, {
@@ -187,11 +194,14 @@ export class World {
   }
 
   // ---- hooks for round rules / AI (overridden by later systems) ----
-  onDamage(target: Character, attacker: Character | null, _amount: number, _weapon: WeaponId) {
+  onDamage(target: Character, attacker: Character | null, amount: number, _weapon: WeaponId) {
+    this.rules?.onDamage(target, attacker, amount);
     if (target.brain) brainOnDamaged(this, target.brain, attacker);
     if (attacker === this.player && target.kind === 'bot' && this.activateOnPlayerPickup) this.activateBots();
   }
-  onKill(_victim: Character, _killer: Character | null, _weapon: WeaponId) {}
+  onKill(victim: Character, killer: Character | null, weapon: WeaponId) {
+    this.rules?.onKill(victim, killer, weapon);
+  }
   onPickup(c: Character) {
     if (c === this.player && this.activateOnPlayerPickup) this.activateBots();
   }
@@ -221,6 +231,7 @@ export class World {
 
   update(dt: number, cmd: PlayerCommand) {
     this.time += dt;
+    this.rules?.update(dt);
     const p = this.player;
     if (p.alive) {
       if (cmd.aimAngle !== null) p.facing = rotateToward(p.facing, cmd.aimAngle, 28 * dt);

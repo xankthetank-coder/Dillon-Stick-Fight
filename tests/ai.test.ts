@@ -42,8 +42,12 @@ describe('bot AI', () => {
     expect(world.botsActive).toBe(true);
     expect(world.drainEvents().some((e) => e.type === 'activate')).toBe(true);
     for (const b of bots) expect(b.brain!.passive).toBe(false);
-    run(world, 15);
-    expect(bots.filter((b) => b.weapon !== null || !b.alive).length).toBeGreaterThanOrEqual(2);
+    const grabbed = new Set<number>();
+    for (let i = 0; i < 15 * 60; i++) {
+      world.update(1 / 60, idle());
+      for (const e of world.drainEvents()) if (e.type === 'pickup' && e.id !== p.id) grabbed.add(e.id);
+    }
+    expect(grabbed.size).toBeGreaterThanOrEqual(2);
   });
 
   it('a bot with line of sight attacks the player', () => {

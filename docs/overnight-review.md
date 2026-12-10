@@ -41,3 +41,17 @@ Each entry was checked before pushing: unit tests, type check, production build,
   the reload.
 - **Risk:** low. Dismissing with × hides it until the next update. If the service worker isn't available
   (private mode in some browsers), nothing happens.
+
+### 2. Smaller downloads on updates — `a1dc0e3`
+
+- **What:** the game engine (Phaser, 1.2 MB) is now a separate file from the game code (160 KB). The
+  offline cache keeps unchanged engine files between versions instead of downloading everything again.
+- **Why:** each update used to re-download about 375 KB (compressed). Now it's about 55 KB, roughly 7× less:
+  faster updates on mobile data and less waiting after the "New version ready" banner.
+- **How to try it:** nothing visible changes, which is the point. After the next update goes live, it just
+  loads faster.
+- **Tested:** in Playwright, a simulated deploy that changed only game code. The browser downloaded just the
+  new service worker and the new game file; the engine file was reused. The old cache was cleaned up, and
+  after reloading the new version ran.
+- **Risk:** low. Only files with a content hash in their name (`assets/name-HASH.js`) are reused; the page
+  itself, the icons and the manifest are always fetched fresh.

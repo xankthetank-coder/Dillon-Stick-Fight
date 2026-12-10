@@ -8,7 +8,7 @@ import { currentWeapon } from '../sim/attacks';
 import type { Character, Pickup } from '../sim/entities';
 import { angleDiff, degToRad, rotateToward, type Vec2 } from '../sim/vec';
 import type { World } from '../sim/world';
-import { lineBlocked } from './geometry';
+import { lineBlocked, lineHitFraction } from './geometry';
 import { findPath } from './pathfinding';
 import { canSeePoint } from './visibility';
 
@@ -372,6 +372,24 @@ function navigate(world: World, bot: Character, b: BotBrain, goal: Vec2, dt: num
   return dGoal;
 }
 
+function grenadeThreat(world: World, bot: Character): Vec2 | null {
+  const R = (weaponDef('grenadeLauncher').grenade?.blastRadius ?? 130) + 30;
+  let fx = 0;
+  let fy = 0;
+  for (const p of world.projectiles.items) {
+    if (!p.active || p.kind !== 'grenade') continue;
+    const dx = bot.x - p.x;
+    const dy = bot.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > R) continue;
+    if (lineBlocked(world.map.segmentIndex, p.x, p.y, bot.x, bot.y)) continue;
+    fx += dx / (d || 1);
+    fy += dy / (d || 1);
+  }
+  const l = Math.hypot(fx, fy);
+  return l > 0 ? { x: fx / l, y: fy / l } : null;
+}
+
 /** One tick of AI for a bot: perception, decision, steering and the attack trigger. */
 export function updateBot(world: World, bot: Character, b: BotBrain, dt: number): BotOutput {
   OUT.moveX = OUT.moveY = 0;
@@ -512,12 +530,23 @@ export function updateBot(world: World, bot: Character, b: BotBrain, dt: number)
       }
       const desired = Math.atan2(dy, dx) + b.aimOffset;
       faceAngle = desired;
+      bot.aimDistance = d;
       if (b.reaction <= 0) {
         const off = Math.abs(angleDiff(bot.facing, desired));
+        const clear = !lineBlocked(world.map.segmentIndex, bot.x, bot.y, target.x, target.y);
         if (def.type === 'melee') {
           OUT.attack = d <= def.range + target.radius + bot.radius * 0.5 && off < degToRad(def.arcDeg ?? 90) * 0.4;
+        } else if (def.flame) {
+          OUT.attack = d < def.range * 0.9 && off < 0.3 && clear;
+        } else if (def.grenade) {
+          // Never lob a grenade that would land inside our own blast radius.
+          const safe = def.grenade.blastRadius + 35;
+          const ax = bot.x + Math.cos(bot.facing) * d;
+          const ay = bot.y + Math.sin(bot.facing) * d;
+          const wallDist = lineHitFraction(world.map.segmentIndex, bot.x, bot.y, ax, ay) * d;
+          OUT.attack = off < 0.15 && d > safe && wallDist > safe;
         } else {
-          OUT.attack = off < 0.12 && !lineBlocked(world.map.segmentIndex, bot.x, bot.y, target.x, target.y);
+          OUT.attack = off < 0.12 && clear;
         }
         // Re-roll the aim error after each shot.
         if (OUT.attack && bot.attackCooldown <= 0) b.aimOffset = (Math.random() * 2 - 1) * degToRad(b.skill.aimErrorDeg);
@@ -530,6 +559,14 @@ export function updateBot(world: World, bot: Character, b: BotBrain, dt: number)
       if (d < 30) b.retreatUntil = 0;
       break;
     }
+  }
+
+  // Get out of the blast radius of any live grenade (bots avoid their own grenades too).
+  const flee = grenadeThreat(world, bot);
+  if (flee) {
+    OUT.moveX = flee.x;
+    OUT.moveY = flee.y;
+    OUT.speedMul = 1;
   }
 
   // Facing: target/point of interest, else the movement direction.

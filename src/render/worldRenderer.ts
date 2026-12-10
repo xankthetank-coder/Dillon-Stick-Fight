@@ -6,6 +6,7 @@ import type { World } from '../sim/world';
 import { Effects } from './effects';
 import { drawStickFigure } from './stickFigure';
 import { drawWeaponArt, setupWeaponImage } from './weaponArt';
+import { flameRadius } from '../sim/flames';
 
 /** Draws dynamic world entities each frame (only what the player can currently see). */
 export class WorldRenderer {
@@ -14,6 +15,7 @@ export class WorldRenderer {
   private pickupImages = new Map<number, Phaser.GameObjects.Image>();
   private charGfx: Phaser.GameObjects.Graphics;
   private projGfx: Phaser.GameObjects.Graphics;
+  private flameGfx: Phaser.GameObjects.Graphics;
   readonly effects: Effects;
   private fxAbove: Phaser.GameObjects.Layer;
   seeAll = false;
@@ -33,6 +35,9 @@ export class WorldRenderer {
     layer.add(this.charGfx);
     this.projGfx = scene.add.graphics();
     layer.add(this.projGfx);
+    this.flameGfx = scene.add.graphics();
+    this.flameGfx.setBlendMode(Phaser.BlendModes.ADD);
+    layer.add(this.flameGfx);
     this.fxAbove = scene.add.layer();
     layer.add(this.fxAbove);
     this.effects = new Effects(scene, below, this.fxAbove, {
@@ -60,7 +65,77 @@ export class WorldRenderer {
       this.drawCharacter(g, c);
     }
     this.renderProjectiles();
+    this.renderFlames(time);
     this.effects.render();
+  }
+
+  private renderFlames(time: number) {
+    const g = this.flameGfx;
+    g.clear();
+    for (const f of this.world.flames.items) {
+      if (!f.active) continue;
+      const t = 1 - f.life / f.maxLife;
+      const r = flameRadius(f);
+      const color = t < 0.22 ? 0xfff0a0 : t < 0.55 ? 0xffa53a : 0xff4a1a;
+      const flick = 0.85 + 0.15 * Math.sin(time * 40 + f.seed);
+      g.fillStyle(color, 0.32 * (1 - t) * flick);
+      g.fillCircle(f.x, f.y, r * 1.25);
+      g.fillStyle(0xffe6a0, 0.35 * (1 - t));
+      g.fillCircle(f.x, f.y, r * 0.5);
+    }
+    // Burning characters flicker with small flames.
+    for (const c of this.world.chars) {
+      if (!c.alive || c.burnTime <= 0) continue;
+      if (c !== this.world.player && !this.isVisible(c.x, c.y, c.radius)) continue;
+      for (let i = 0; i < 5; i++) {
+        const a = time * 3 + i * 1.3 + c.id;
+        const rr = c.radius * (0.4 + 0.5 * Math.abs(Math.sin(time * 9 + i)));
+        const fx = c.x + Math.cos(a) * rr;
+        const fy = c.y + Math.sin(a) * rr - 3;
+        const sz = 4 + 3 * Math.abs(Math.sin(time * 13 + i * 2));
+        g.fillStyle(i % 2 ? 0xffa53a : 0xffe08a, 0.75);
+        g.fillTriangle(fx - sz * 0.6, fy + sz * 0.5, fx + sz * 0.6, fy + sz * 0.5, fx, fy - sz * 1.4);
+      }
+    }
+  }
+
+  /** Light sources this frame: fire streams and burning characters. */
+  collectFireLights(out: Array<{ x: number; y: number; radius: number; intensity: number }>, time: number) {
+    for (const c of this.world.chars) {
+      if (!c.alive) continue;
+      if (c.firing && c.weapon?.id === 'flamethrower') {
+        const flick = 0.85 + 0.15 * Math.sin(time * 30 + c.id);
+        out.push({ x: c.x + Math.cos(c.facing) * 100, y: c.y + Math.sin(c.facing) * 100, radius: 190, intensity: 0.85 * flick });
+      }
+      if (c.burnTime > 0) out.push({ x: c.x, y: c.y, radius: 80, intensity: 0.55 + 0.15 * Math.sin(time * 20 + c.id) });
+    }
+    // Lingering flames stuck on walls keep glowing.
+    let n = 0;
+    for (const f of this.world.flames.items) {
+      if (!f.active || !f.stuck || n > 6) continue;
+      if ((n++ & 1) === 0) out.push({ x: f.x, y: f.y, radius: 70, intensity: 0.4 });
+    }
+  }
+
+  /** Grenade launcher aiming reticle (where the grenade will come to rest). */
+  drawReticle(g: Phaser.GameObjects.Graphics) {
+    const p = this.world.player;
+    if (!p.alive || p.weapon?.id !== 'grenadeLauncher') return;
+    const spec = weaponDef('grenadeLauncher').grenade!;
+    const d = Math.max(spec.minRange, Math.min(spec.maxRange, p.aimDistance || 200));
+    const tx = p.x + Math.cos(p.facing) * d;
+    const ty = p.y + Math.sin(p.facing) * d;
+    g.lineStyle(2, 0xff5a4f, 0.35);
+    g.strokeCircle(tx, ty, spec.blastRadius);
+    g.lineStyle(2, 0xff5a4f, 0.9);
+    g.strokeCircle(tx, ty, 10);
+    g.lineBetween(tx - 16, ty, tx - 6, ty);
+    g.lineBetween(tx + 6, ty, tx + 16, ty);
+    g.lineBetween(tx, ty - 16, tx, ty - 6);
+    g.lineBetween(tx, ty + 6, tx, ty + 16);
+    const steps = Math.floor(d / 24);
+    g.fillStyle(0xff5a4f, 0.5);
+    for (let i = 2; i < steps; i++) g.fillCircle(p.x + Math.cos(p.facing) * i * 24, p.y + Math.sin(p.facing) * i * 24, 2);
   }
 
   private renderPickups(time: number) {
@@ -167,6 +242,7 @@ export class WorldRenderer {
   private renderProjectiles() {
     const g = this.projGfx;
     g.clear();
+    this.drawReticle(g);
     for (const p of this.world.projectiles.items) {
       if (!p.active || !this.isVisible(p.x, p.y, 0)) continue;
       this.drawProjectile(g, p);

@@ -15,6 +15,8 @@ import { isCircleFree, resolveCircle } from '../systems/collision';
 import { brainActivate, brainOnDamaged, createBrain, resetBrain, updateBot, type BotSkill } from '../systems/ai';
 import { getNavGrid, type NavGrid } from '../systems/navgrid';
 import type { RoundRules } from './round';
+import { updateGrenade } from './explosives';
+import { createFlamePool, updateFlames, updateStatus, type Flame } from './flames';
 
 /** Abstract per-tick command for the player (built from InputFrame by the scene). */
 export interface PlayerCommand {
@@ -54,6 +56,7 @@ export class World {
   readonly rng: Rng;
   readonly pickups: PickupManager;
   readonly projectiles: Pool<Projectile>;
+  readonly flames: Pool<Flame>;
   events: GameEvent[] = [];
   /** Recent noises (debug display + AI hearing). */
   noises: NoiseEvent[] = [];
@@ -83,6 +86,7 @@ export class World {
     this.map = opts.map;
     this.rng = new Rng(opts.seed);
     this.projectiles = createProjectilePool();
+    this.flames = createFlamePool();
     this.nav = getNavGrid(this.map);
     if (opts.tierWeights) this.tierWeights = [...opts.tierWeights];
     this.pickups = new PickupManager(this);
@@ -99,6 +103,7 @@ export class World {
     this.player.facing = -Math.PI / 2;
     if (opts.playerWeapon) this.player.weapon = { ...opts.playerWeapon };
     this.pickups.initWeaponSpawns();
+    this.pickups.initHealthSpawns();
     for (let i = 0; i < (opts.dummies ?? 0); i++) this.addDummy(sp.x - 120 + i * 120, sp.y + 150);
     this.vision = computeVision(sp.x, sp.y, this.player.facing, this.map.segmentIndex);
   }
@@ -205,8 +210,18 @@ export class World {
   onPickup(c: Character) {
     if (c === this.player && this.activateOnPlayerPickup) this.activateBots();
   }
-  updateGrenade(p: Projectile, _dt: number) {
-    p.active = false;
+  updateGrenade(p: Projectile, dt: number) {
+    updateGrenade(this, p, dt);
+  }
+
+  private noiseTimers = new Map<number, number>();
+  /** Emits a noise for a continuous weapon at most every `interval` seconds. */
+  noiseTimer(c: Character, radius: number, interval: number) {
+    const last = this.noiseTimers.get(c.id) ?? -99;
+    if (this.time - last >= interval) {
+      this.noiseTimers.set(c.id, this.time);
+      this.makeNoise(c.x, c.y, radius, c.id);
+    }
   }
 
   /** True when any part of a circle at (x,y) is inside the player's visible region. */
@@ -244,9 +259,14 @@ export class World {
     this.updateOthers(dt);
     this.separate();
     updateProjectiles(this, dt);
+    updateFlames(this, dt);
+    updateStatus(this, dt);
     this.pickups.update(dt);
     for (const c of this.chars) {
-      if (c.alive && this.canPickup(c)) this.pickups.tryAutoPickup(c);
+      if (c.alive && this.canPickup(c)) {
+        this.pickups.tryAutoPickup(c);
+        if (c.kind !== 'dummy') this.pickups.tryHeal(c);
+      }
       c.hitFlash = Math.max(0, c.hitFlash - dt * 6);
     }
     this.updateRespawns(dt);

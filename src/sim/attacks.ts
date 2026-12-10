@@ -3,6 +3,8 @@ import { lineHitFraction } from '../systems/geometry';
 import { resolveMelee } from './combat';
 import type { Character } from './entities';
 import { fireProjectiles } from './projectiles';
+import { launchGrenade } from './explosives';
+import { emitFlames } from './flames';
 import type { World } from './world';
 
 export function currentWeapon(c: Character): WeaponDef {
@@ -38,7 +40,44 @@ export function updateAttack(world: World, c: Character, want: boolean, dt: numb
     }
   }
 
+  // Continuous weapons run every tick while held (no cooldown gate).
+  if (want && world.attacksEnabled && c.weapon && (def.continuous || def.flame)) {
+    if (c.weapon.ammo <= 0) {
+      discardEmpty(world, c);
+      return;
+    }
+    c.firing = true;
+    if (c.attackAnim > 0.12) c.attackAnim = 0;
+    const fuelRate = def.continuous ? def.continuous.fuelPerSecond : def.flame!.fuelPerSecond;
+    c.weapon.ammo = Math.max(0, c.weapon.ammo - fuelRate * dt);
+    if (def.continuous) {
+      c.continuousTick -= dt;
+      if (c.continuousTick <= 0) {
+        c.continuousTick += def.continuous.tickInterval;
+        resolveMelee(world, c, def.id);
+      }
+    } else {
+      const m = muzzlePoint(world, c, 22);
+      emitFlames(world, c, m.x, m.y, dt);
+    }
+    world.noiseTimer(c, def.noiseRadius, 0.3);
+    if (c.weapon.ammo <= 0) discardEmpty(world, c);
+    return;
+  }
+
   if (!want || !world.attacksEnabled || c.swingTimer > 0 || c.attackCooldown > 0) return;
+
+  if (def.grenade && c.weapon) {
+    if (c.weapon.ammo <= 0) return;
+    c.weapon.ammo--;
+    c.attackCooldown = def.cooldown;
+    c.attackAnim = 0;
+    const m = muzzlePoint(world, c, 18);
+    launchGrenade(world, c, m.x, m.y, c.facing, c.aimDistance);
+    world.makeNoise(c.x, c.y, def.noiseRadius * 0.6, c.id);
+    if (c.weapon.ammo <= 0) discardEmpty(world, c);
+    return;
+  }
 
   if (def.type === 'melee') {
     c.swingTimer = Math.max(0.001, def.windup ?? 0.1);

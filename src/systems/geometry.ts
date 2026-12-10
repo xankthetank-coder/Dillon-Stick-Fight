@@ -163,3 +163,19 @@ export function lineHitFraction(index: SegmentIndex, x0: number, y0: number, x1:
   }
   return best;
 }
+
+export interface SegmentHit {
+  t: number;
+  seg: Segment;
+}
+
+/** Nearest blocking segment along p0->p1 (with which segment it was), or null when clear. */
+export function firstSegmentHit(index: SegmentIndex, x0: number, y0: number, x1: number, y1: number): SegmentHit | null {
+  index.query(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), tmpSegs);
+  let best: SegmentHit | null = null;
+  for (let i = 0; i < tmpSegs.length; i++) {
+    const t = segmentHitT(x0, y0, x1, y1, tmpSegs[i]);
+    if (t >= 0 && (!best || t < best.t)) best = { t, seg: tmpSegs[i] };
+  }
+  return best;
+}

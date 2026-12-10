@@ -58,7 +58,13 @@ export function updateProjectiles(world: World, dt: number) {
       if (!best) break;
       const owner = world.charById(p.ownerId);
       const angle = Math.atan2(p.vy, p.vx);
-      applyDamage(world, best, p.damage, owner, p.weapon, angle, p.knockback, { shotId: p.shotId });
+      const spec = weaponDef(p.weapon).projectile;
+      let dmg = p.damage;
+      if (spec?.falloff) {
+        const travelled = 1 - Math.max(0, p.ttl) / (weaponDef(p.weapon).range / Math.hypot(p.vx, p.vy));
+        dmg *= 1 - spec.falloff * Math.min(1, Math.max(0, travelled));
+      }
+      applyDamage(world, best, dmg, owner, p.weapon, angle, p.knockback, { shotId: p.shotId });
       world.emit({ type: 'impact', x: p.x + (nx - p.x) * bestT, y: p.y + (ny - p.y) * bestT, angle, surface: 'body' });
       p.hitIds.push(best.id);
       if (p.pierce > 0) {

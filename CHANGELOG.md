@@ -118,3 +118,37 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - From round 2 the countdown always runs (even if the player's carried weapon ran dry and they're on fists).
   During the countdown nobody can attack and bots are passive.
 - The "weapon used" on Round Clear is the weapon with the most kills that round.
+
+## Milestone 6 — Full arsenal
+
+- All 15 weapons are live, each with its own silhouette and tier color:
+  - Melee: fists, frying pan, broom, bat, knife, machete, axe, chainsaw.
+  - Guns: nail gun, pistol, crossbow (bolts pierce one target), SMG, shotgun (8 pellets with damage falloff).
+  - Specials: grenade launcher and flamethrower.
+- Grenade launcher: lobbed grenades slow down under drag and roll to a stop near the aimed distance
+  (cursor distance or right-stick push). They bounce off walls and explode on contact with a character
+  (after a short arming time) or when the fuse runs out. Blast damage falls off toward the edge, walls block
+  it (line-of-sight check), and it hurts the shooter too. Explosions add a camera shake (if enabled), a light
+  flash that lights up the fog, a shock ring, smoke, sparks, debris and a scorch mark.
+- Flamethrower: a narrow 180px cone of pooled flame particles (capped at 110). Walls stop flames. Damage ticks
+  per target and sets them Burning for 3s (damage over time, credited to whoever lit them, so burn kills
+  count). Flames and burning characters are light sources, so you can see fire in the dark.
+- Fuel weapons (flamethrower, chainsaw) show fuel % in the HUD and drain while held. The chainsaw shreds
+  continuously and slows its user.
+- Health kits: +40 HP, respawn 30s after pickup, picked up automatically by hurt characters (bots too).
+  Healing also puts out fire.
+- Noise: each weapon has a noise radius. Gunfire, chainsaws and explosions pull bots in to investigate,
+  while most melee is near-silent.
+- Bots use the new weapons sensibly: they lob grenades at range and flame up close, and run from any live
+  grenade nearby (including their own).
+- Tests for grenade travel, contact/fuse detonation, wall bounces, blast falloff, blast line of sight, self
+  damage, flames stopping at walls, burn damage over time, chainsaw, shotgun falloff, crossbow pierce, health
+  kit timing and noise.
+
+### Decisions
+- The chainsaw runs on fuel (100 at 7/s ≈ 14s of use) so a tier-4 melee weapon can't dominate a round forever.
+- Health kits first appear after a random 6–24s, so the opening scramble is about weapons.
+- Flames are drawn even outside your vision cone, because they're light sources; the person holding the
+  flamethrower stays hidden.
+- Bots dodge any live grenade, not only enemy ones, which reads as smart and avoids silly self-kills.
+- The chainsaw's knockback is small, so it grinds into a target instead of pushing it out of reach.

@@ -19,6 +19,7 @@ import { killCharacter } from '../sim/combat';
 import { createRoundWorld, type RoundRules } from '../sim/round';
 import type { PlayerCommand, World } from '../sim/world';
 import { RunStatsTracker, newRunStats, type RunStats } from '../stats/runStats';
+import { settings } from '../stats/settings';
 
 export interface GameSceneData {
   round?: number;
@@ -52,6 +53,7 @@ export class GameScene extends Phaser.Scene {
   private slowMo = 0;
   private slowMoScale = 1;
   private endAction: (() => void) | null = null;
+  private frameLights: Array<{ x: number; y: number; radius: number; intensity: number }> = [];
 
   constructor() {
     super('Game');
@@ -212,6 +214,14 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
+      case 'explosion': {
+        if (settings().get().screenShake) {
+          const d = Math.hypot(e.x - w.player.x, e.y - w.player.y);
+          const k = Math.max(0.25, 1 - d / 900);
+          this.cameras.main.shake(320, 0.014 * k);
+        }
+        break;
+      }
       case 'roundClear':
         this.startSlowMo(ROUNDS.finalKillSlowMo.scale, ROUNDS.finalKillSlowMo.duration, () => {
           this.run.roundsCleared = Math.max(this.run.roundsCleared, this.rules.round);
@@ -289,7 +299,11 @@ export class GameScene extends Phaser.Scene {
     this.hud.setRoom(room ? room.name : '');
     this.fog.enabled = !(debugFlags.enabled && debugFlags.seeAll);
     this.fog.remember(this.world.vision);
-    this.fog.render(this.cameras.main, [this.world.vision], []);
+    const lights = this.frameLights;
+    lights.length = 0;
+    for (const l of this.worldRenderer.effects.lights) lights.push(l);
+    this.worldRenderer.collectFireLights(lights, this.time.now / 1000);
+    this.fog.render(this.cameras.main, [this.world.vision], lights);
     const w = this.scale.width;
     const h = this.scale.height;
     this.inputs.touch.draw(this.inputs.touchControlsVisible() && !locked, { x: px(110), y: h - px(100) }, { x: w - px(110), y: h - px(100) });

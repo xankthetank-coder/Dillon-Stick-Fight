@@ -56,6 +56,33 @@ interface Flash {
   size: number;
 }
 
+interface Ring {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  color: number;
+}
+
+interface Decal {
+  active: boolean;
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+}
+
+export interface TimedLight {
+  x: number;
+  y: number;
+  radius: number;
+  intensity: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface EffectsContext {
   isVisible(x: number, y: number): boolean;
   charPos(id: number): { x: number; y: number } | null;
@@ -107,6 +134,10 @@ export class Effects {
     color: 0xffffff,
   }));
   private flashes = new Pool<Flash>(32, () => ({ active: false, x: 0, y: 0, angle: 0, life: 0, size: 10 }));
+  private rings = new Pool<Ring>(16, () => ({ active: false, x: 0, y: 0, radius: 0, life: 0, maxLife: 1, color: 0xffffff }));
+  private decals = new Pool<Decal>(24, () => ({ active: false, x: 0, y: 0, r: 0, life: 0 }));
+  /** Short-lived lights (explosions, muzzle flashes) for the fog renderer. */
+  readonly lights: TimedLight[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -231,6 +262,57 @@ export class Effects {
         this.scatterLimbs(e.x, e.y, e.angle, e.force, e.color, e.explosive);
         this.burst(e.x, e.y, 10, 200, 0xffffff, 0.35, 2.5);
         break;
+      case 'explosion': {
+        const R = e.radius;
+        const ring = this.rings.obtain();
+        if (ring) {
+          ring.x = e.x;
+          ring.y = e.y;
+          ring.radius = R;
+          ring.life = ring.maxLife = 0.35;
+          ring.color = 0xffe08a;
+        }
+        const decal = this.decals.obtain();
+        if (decal) {
+          decal.x = e.x;
+          decal.y = e.y;
+          decal.r = R * 0.45;
+          decal.life = 25;
+        }
+        this.lights.push({ x: e.x, y: e.y, radius: R * 2.4, intensity: 1, life: 0.7, maxLife: 0.7 });
+        for (let i = 0; i < 26; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 120 + Math.random() * 420;
+          this.spawnParticle(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, 0.3 + Math.random() * 0.4, 2 + Math.random() * 3, Math.random() < 0.5 ? 0xffd27a : 0xff7a2a, {
+            additive: true,
+            drag: 4,
+            alwaysVisible: true,
+          });
+        }
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 30 + Math.random() * 120;
+          this.spawnParticle(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, 0.9 + Math.random() * 0.8, 10 + Math.random() * 8, 0x555555, {
+            additive: false,
+            drag: 2.5,
+            grow: 22,
+            alwaysVisible: true,
+          });
+        }
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 200 + Math.random() * 300;
+          this.spawnParticle(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, 0.6, 2.5, 0x2a2a2a, { drag: 3.5, alwaysVisible: true });
+        }
+        break;
+      }
+      case 'health':
+        if (!vis(e.x, e.y)) break;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          this.spawnParticle(e.x, e.y, Math.cos(a) * 70, Math.sin(a) * 70 - 30, 0.6, 3, 0x5ee36b, { additive: true, drag: 2 });
+        }
+        break;
       case 'pickup':
         if (!vis(e.x, e.y)) break;
         for (let i = 0; i < 10; i++) {
@@ -274,6 +356,14 @@ export class Effects {
       l.angle += l.spin * dt;
     }
     for (const t of this.trails.items) if (t.active && (t.life -= dt) <= 0) t.active = false;
+    for (const r of this.rings.items) if (r.active && (r.life -= dt) <= 0) r.active = false;
+    for (const d of this.decals.items) if (d.active && (d.life -= dt) <= 0) d.active = false;
+    for (let i = this.lights.length - 1; i >= 0; i--) {
+      const l = this.lights[i];
+      l.life -= dt;
+      l.intensity = Math.max(0, l.life / l.maxLife);
+      if (l.life <= 0) this.lights.splice(i, 1);
+    }
     for (const f of this.flashes.items) if (f.active && (f.life -= dt) <= 0) f.active = false;
   }
 
@@ -283,6 +373,22 @@ export class Effects {
     g.clear();
     a.clear();
     const vis = (x: number, y: number) => this.ctx.isVisible(x, y);
+    for (const d of this.decals.items) {
+      if (!d.active || !vis(d.x, d.y)) continue;
+      const alpha = Math.min(0.45, d.life / 6);
+      g.fillStyle(0x111111, alpha);
+      g.fillCircle(d.x, d.y, d.r);
+      g.fillStyle(0x111111, alpha * 0.6);
+      g.fillCircle(d.x, d.y, d.r * 1.5);
+    }
+    for (const r of this.rings.items) {
+      if (!r.active) continue;
+      const k = 1 - r.life / r.maxLife;
+      a.fillStyle(0xfff3b0, 0.5 * (1 - k));
+      a.fillCircle(r.x, r.y, r.radius * (0.3 + 0.5 * k));
+      a.lineStyle(6 * (1 - k) + 1, r.color, 0.9 * (1 - k));
+      a.strokeCircle(r.x, r.y, r.radius * (0.4 + 0.7 * k));
+    }
     for (const l of this.limbs.items) {
       if (!l.active || !vis(l.x, l.y)) continue;
       const alpha = Math.min(1, l.life / 0.6);

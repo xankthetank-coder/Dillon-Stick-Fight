@@ -1,4 +1,4 @@
-import { PICKUP, SPAWNABLE_WEAPONS, WEAPONS, weaponDef, type WeaponId } from '../config/weapons';
+import { HEALTH_KIT, PICKUP, SPAWNABLE_WEAPONS, WEAPONS, weaponDef, type WeaponId } from '../config/weapons';
 import type { Character, Pickup, WeaponInstance } from './entities';
 import type { Rng } from './rng';
 import type { World } from './world';
@@ -49,6 +49,40 @@ export class PickupManager {
     });
   }
 
+  initHealthSpawns() {
+    const [lo, hi] = HEALTH_KIT.initialDelay;
+    this.world.map.def.healthSpawns.forEach((s, i) => {
+      this.items.push({
+        id: this.nextId++,
+        kind: 'health',
+        x: s.x,
+        y: s.y,
+        weapon: null,
+        spawnIndex: i,
+        active: false,
+        timer: this.world.rng.range(lo, hi),
+        age: 0,
+      });
+    });
+  }
+
+  /** Hurt characters heal by walking over an active health kit. */
+  tryHeal(c: Character): boolean {
+    if (!c.alive || c.hp >= c.maxHp) return false;
+    for (const p of this.items) {
+      if (!p.active || p.kind !== 'health') continue;
+      if ((p.x - c.x) ** 2 + (p.y - c.y) ** 2 > (PICKUP.radius + c.radius * 0.5) ** 2) continue;
+      const before = c.hp;
+      c.hp = Math.min(c.maxHp, c.hp + HEALTH_KIT.amount);
+      c.burnTime = 0;
+      p.active = false;
+      p.timer = HEALTH_KIT.respawn;
+      this.world.emit({ type: 'health', id: c.id, x: p.x, y: p.y, amount: c.hp - before });
+      return true;
+    }
+    return false;
+  }
+
   private roll(spawnIndex: number): WeaponId {
     const s = this.world.map.def.weaponSpawns[spawnIndex];
     return rollWeaponForSpawn(this.world.rng, s.tiers, this.world.tierWeights);
@@ -72,11 +106,11 @@ export class PickupManager {
   update(dt: number) {
     for (const p of this.items) {
       p.age += dt;
-      if (p.spawnIndex >= 0 && p.kind === 'weapon') {
+      if (p.spawnIndex >= 0) {
         if (!p.active) {
           p.timer -= dt;
           if (p.timer <= 0) {
-            p.weapon = makeWeapon(this.roll(p.spawnIndex));
+            if (p.kind === 'weapon') p.weapon = makeWeapon(this.roll(p.spawnIndex));
             p.active = true;
             p.age = 0;
           }

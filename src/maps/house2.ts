@@ -110,8 +110,8 @@ export const house2: MapDef = {
     { kind: 'plant', rect: rect(540, 440, 44, 44), blocksVision: false },
     { kind: 'plant', rect: rect(1416, 796, 44, 44), blocksVision: false },
     // Gym
-    { kind: 'workbench', rect: rect(100, 660, 180, 44), blocksVision: false, color: 0x2a2a2a },
-    { kind: 'workbench', rect: rect(100, 800, 180, 44), blocksVision: false, color: 0x2a2a2a },
+    { kind: 'bench', rect: rect(100, 660, 180, 44), blocksVision: false },
+    { kind: 'bench', rect: rect(100, 800, 180, 44), blocksVision: false, color: 0x1f3f8a },
     { kind: 'rack', rect: rect(460, 600, 40, 170), blocksVision: true },
     { kind: 'crate', rect: rect(360, 860, 60, 60), blocksVision: false },
     // Library: bookcase aisles

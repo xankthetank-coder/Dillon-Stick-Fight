@@ -1,0 +1,158 @@
+import Phaser from 'phaser';
+import { DISPLAY } from '../config/game';
+import { InputManager } from '../input/inputManager';
+import { getMapDef } from '../maps';
+import { loadMap, type GameMap } from '../maps/loader';
+import { DebugOverlay, debugFlags } from '../render/debugOverlay';
+import { getDpr, isPortrait, isTouchDevice, safeAreaGamePx } from '../render/display';
+import { Hud } from '../render/hud';
+import { createMapImage } from '../render/mapRenderer';
+import { WorldRenderer } from '../render/worldRenderer';
+import { World, type PlayerCommand } from '../sim/world';
+import { px } from '../render/ui';
+
+export interface GameSceneData {
+  round?: number;
+}
+
+export class GameScene extends Phaser.Scene {
+  private world!: World;
+  private map!: GameMap;
+  private worldLayer!: Phaser.GameObjects.Layer;
+  private uiLayer!: Phaser.GameObjects.Layer;
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private inputs!: InputManager;
+  private hud!: Hud;
+  private debug!: DebugOverlay;
+  private worldRenderer!: WorldRenderer;
+  private camX = 0;
+  private camY = 0;
+  private cmd: PlayerCommand = { moveX: 0, moveY: 0, aimAngle: null, aimDistance: 0, attack: false, swap: false };
+  private lastMultiTouch = 0;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(_data: GameSceneData) {
+    this.map = loadMap(getMapDef('house1'));
+    this.world = new World({ map: this.map });
+
+    this.worldLayer = this.add.layer();
+    this.uiLayer = this.add.layer();
+    const mapImg = createMapImage(this, this.map);
+    this.worldLayer.add(mapImg);
+    this.worldRenderer = new WorldRenderer(this, this.worldLayer, this.world);
+
+    this.uiCam = this.cameras.add(0, 0, this.scale.width, this.scale.height, false, 'ui');
+    this.cameras.main.ignore(this.uiLayer);
+    this.uiCam.ignore(this.worldLayer);
+    this.cameras.main.setBackgroundColor(0x0b0c10);
+
+    this.inputs = new InputManager(this, this.uiLayer);
+    this.hud = new Hud(this, this.uiLayer, {
+      onPause: () => this.inputs.queuePause(),
+      onSwap: () => this.inputs.queueSwap(),
+    });
+    this.debug = new DebugOverlay(this, this.worldLayer, this.uiLayer, [
+      DebugOverlay.flagToggle('hitboxes', 'Hitbox'),
+      DebugOverlay.flagToggle('vision', 'Vision'),
+      DebugOverlay.flagToggle('seeAll', 'See all'),
+    ]);
+
+    this.input.keyboard?.on('keydown-BACKTICK', () => this.debug.toggle());
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!p.wasTouch) return;
+      const down = this.input.manager.pointers.filter((q) => q.isDown && q.wasTouch).length;
+      if (down >= 3 && this.time.now - this.lastMultiTouch > 600) {
+        this.lastMultiTouch = this.time.now;
+        this.inputs.touch.releaseAll();
+        this.debug.toggle();
+      }
+    });
+
+    this.camX = this.world.player.x;
+    this.camY = this.world.player.y;
+    this.layout();
+    this.scale.on('resize', this.layout, this);
+    this.events.once('shutdown', () => this.cleanup());
+    this.events.on('resume', () => this.inputs.touch.releaseAll());
+  }
+
+  private cleanup() {
+    this.scale.off('resize', this.layout, this);
+    this.inputs.destroy();
+    this.debug.destroy();
+  }
+
+  private layout() {
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cssH = h / getDpr();
+    const zoom = Phaser.Math.Clamp(cssH / DISPLAY.targetWorldViewHeight, DISPLAY.minCameraZoom, DISPLAY.maxCameraZoom) * getDpr();
+    this.cameras.main.setSize(w, h);
+    this.cameras.main.setZoom(zoom);
+    this.uiCam.setSize(w, h);
+    const safe = safeAreaGamePx();
+    this.hud.layout(w, h, safe);
+    this.debug.layout(safe.left, safe.top);
+  }
+
+  private openPause() {
+    this.inputs.touch.releaseAll();
+    this.scene.pause();
+    this.scene.launch('Pause');
+  }
+
+  override update(_time: number, deltaMs: number) {
+    if (isPortrait() && isTouchDevice()) {
+      this.openPause();
+      return;
+    }
+    const dt = Math.min(deltaMs / 1000, 1 / 20) * (debugFlags.slowMo ? 0.3 : 1);
+    const p = this.world.player;
+    const frame = this.inputs.read(p.x, p.y, this.cameras.main);
+    if (frame.pausePressed) {
+      this.openPause();
+      return;
+    }
+    const cmd = this.cmd;
+    cmd.moveX = frame.moveX;
+    cmd.moveY = frame.moveY;
+    cmd.attack = frame.attack;
+    cmd.swap = frame.swapPressed;
+    cmd.aimDistance = frame.aimDistance;
+    if (frame.aimX !== 0 || frame.aimY !== 0) cmd.aimAngle = Math.atan2(frame.aimY, frame.aimX);
+    else if (frame.moveX !== 0 || frame.moveY !== 0) cmd.aimAngle = Math.atan2(frame.moveY, frame.moveX);
+    else cmd.aimAngle = null;
+
+    this.world.update(dt, cmd);
+
+    this.updateCamera();
+    this.worldRenderer.render();
+    const room = this.map.roomAt(p.x, p.y);
+    this.hud.setRoom(room ? room.name : '');
+    const w = this.scale.width;
+    const h = this.scale.height;
+    this.inputs.touch.draw(this.inputs.touchControlsVisible(), { x: px(110), y: h - px(100) }, { x: w - px(110), y: h - px(100) });
+
+    this.debug.update(deltaMs);
+    if (debugFlags.enabled && debugFlags.hitboxes) {
+      const g = this.debug.gfx;
+      g.lineStyle(1, 0xff00ff, 0.8);
+      for (const o of this.map.obstacles) g.strokeRect(o.rect.x, o.rect.y, o.rect.w, o.rect.h);
+      g.lineStyle(1, 0x00ffff, 1);
+      for (const c of this.world.chars) if (c.alive) g.strokeCircle(c.x, c.y, c.radius);
+    }
+  }
+
+  private updateCamera() {
+    const p = this.world.player;
+    const look = DISPLAY.cameraLookAhead;
+    const tx = p.x + Math.cos(p.facing) * look;
+    const ty = p.y + Math.sin(p.facing) * look;
+    this.camX += (tx - this.camX) * DISPLAY.cameraLerp;
+    this.camY += (ty - this.camY) * DISPLAY.cameraLerp;
+    this.cameras.main.centerOn(this.camX, this.camY);
+  }
+}

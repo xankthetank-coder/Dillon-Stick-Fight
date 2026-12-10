@@ -87,3 +87,15 @@ Each entry was checked before pushing: unit tests, type check, production build,
   nudge) and 0.00° after switching it off through the Settings screen.
 - **Risk:** this is a gameplay-feel change, so it's the item most worth testing by hand. The strength,
   cone and range are in `AIM_ASSIST` in `src/config/game.ts` if it feels too weak or too strong.
+
+### 5. Weight benches in Birch Lane's gym — `da39604`
+
+- **What:** the two gym "benches" now look like weight benches, each a padded seat (one red, one blue) on a
+  steel frame with a barbell and plates across the head end. Before, they reused the workshop's workbench
+  drawing.
+- **Why:** it was a placeholder noted in the Milestone 9 changelog. The gym now reads as a gym.
+- **How to try it:** reach round 4 (or use the debug overlay's round buttons). The gym is the left-middle
+  room of Birch Lane.
+- **Tested:** rendered and checked by eye; map tests still pass (same collision boxes as before), and
+  the full unit and e2e suites pass.
+- **Risk:** none for gameplay; it's art only. The bench is a new furniture kind (`bench`) other maps can use.

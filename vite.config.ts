@@ -50,6 +50,15 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 2000,
+    rolldownOptions: {
+      output: {
+        // Phaser in its own content-hashed file: a game update leaves it unchanged, so returning
+        // players (and the service worker) keep the cached copy and only download the game code.
+        codeSplitting: {
+          groups: [{ name: 'phaser', test: /[\\/]node_modules[\\/]phaser[\\/]/ }],
+        },
+      },
+    },
   },
   test: {
     include: ['tests/**/*.test.ts'],

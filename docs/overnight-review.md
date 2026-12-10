@@ -99,3 +99,13 @@ Each entry was checked before pushing: unit tests, type check, production build,
 - **Tested:** rendered and checked by eye; map tests still pass (same collision boxes as before), and
   the full unit and e2e suites pass.
 - **Risk:** none for gameplay; it's art only. The bench is a new furniture kind (`bench`) other maps can use.
+
+### 6. Pause screen after rotating — skipped (no bug found)
+
+- **Checked:** both ways of pausing on an emulated Pixel phone (tapping ‖, and turning to portrait mid-game,
+  which pauses automatically), then rotating portrait ↔ landscape.
+- **Result:** the paused game behind the menu was laid out identically before and after rotating, in both
+  cases, with no errors. What I'd taken for a shift in an earlier screenshot was just the frozen frame under
+  the darkness layer.
+- **Decision:** nothing to change, so no commit. Working code isn't touched for a problem that doesn't
+  reproduce.

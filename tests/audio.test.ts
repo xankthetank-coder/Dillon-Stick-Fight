@@ -56,3 +56,23 @@ describe('sound indicator placement', () => {
     expect(p).toEqual({ x: 810, y: 200 });
   });
 });
+
+describe('auto quality monitor', async () => {
+  const { FpsMonitor } = await import('../src/render/quality');
+  const { PERF } = await import('../src/config/game');
+  it('steps down only after sustained low fps, after warm-up', () => {
+    const m = new FpsMonitor();
+    let dropped = false;
+    // warm-up at 20 fps never triggers
+    for (let t = 0; t < PERF.warmupSeconds - 0.1; t += 0.05) dropped ||= m.sample(0.05);
+    expect(dropped).toBe(false);
+    for (let t = 0; t < PERF.sustainSeconds + 3; t += 0.05) dropped ||= m.sample(0.05);
+    expect(dropped).toBe(true);
+  });
+  it('never steps down at a smooth 60 fps, and ignores hitches', () => {
+    const m = new FpsMonitor();
+    let dropped = false;
+    for (let i = 0; i < 60 * 30; i++) dropped ||= m.sample(i % 300 === 0 ? 0.9 : 1 / 60);
+    expect(dropped).toBe(false);
+  });
+});

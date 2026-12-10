@@ -59,7 +59,7 @@ export function drawMap(g: G, map: GameMap) {
   for (const room of def.rooms) drawFloor(g, room, rng);
   // Drop shadows for tall furniture first so they sit under everything.
   for (const f of def.furniture) {
-    if (f.blocksVision) {
+    if (f.blocksVision && f.kind !== 'hedge') {
       g.fillStyle(0x000000, 0.28);
       g.fillRect(f.rect.x + 5, f.rect.y + 6, f.rect.w, f.rect.h);
     }
@@ -312,6 +312,38 @@ function drawFurniture(g: G, f: FurnitureDef, rng: Rng) {
         g.fillEllipse(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9, 14, 10);
       }
       break;
+    case 'hedge': {
+      // A clipped hedge row: dark base with overlapping leafy blobs.
+      g.fillStyle(0x000000, 0.25);
+      g.fillRoundedRect(r.x + 3, r.y + 4, r.w, r.h, Math.min(r.w, r.h) / 2);
+      g.fillStyle(f.color ?? 0x356b30, 1);
+      g.fillRoundedRect(r.x, r.y, r.w, r.h, Math.min(r.w, r.h) / 2);
+      const step = Math.min(r.w, r.h) * 0.55;
+      const len = horizontal ? r.w : r.h;
+      for (let d = step * 0.6; d < len - step * 0.4; d += step) {
+        const bx = horizontal ? r.x + d : cx;
+        const by = horizontal ? cy : r.y + d;
+        g.fillStyle(0x4f9a45, 1);
+        g.fillCircle(bx + rng.range(-2, 2), by + rng.range(-3, 1), step * 0.62);
+        g.fillStyle(0x6fbf5f, 0.8);
+        g.fillCircle(bx - step * 0.18, by - step * 0.2, step * 0.25);
+      }
+      return; // rounded outline instead of the square "tall" outline
+    }
+    case 'rack': {
+      box(g, r, 0x50555c, 0x1a1a1a, 0.9);
+      const n = Math.max(2, Math.floor((horizontal ? r.w : r.h) / 34));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const px = horizontal ? r.x + r.w * t : cx;
+        const py = horizontal ? cy : r.y + r.h * t;
+        g.fillStyle(0x1c1d20, 1);
+        g.fillCircle(px, py, Math.min(r.w, r.h) * 0.38);
+        g.fillStyle(0x8a8f96, 1);
+        g.fillCircle(px, py, Math.min(r.w, r.h) * 0.12);
+      }
+      break;
+    }
     case 'crate':
       box(g, r, 0xb08850, 0x3a2414, 0.9, 2);
       g.lineStyle(3, 0x7a5a30, 1);

@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { qualityLevel } from './quality';
+import { getDpr } from './display';
 import { COLORS, makeButton, px, textStyle, type Button } from './ui';
 
 /** Runtime debug switches (module singleton so they survive scene restarts). */
@@ -113,7 +115,7 @@ export class DebugOverlay {
     this.fpsFrames++;
     if (this.fpsAcc >= 500) {
       const fps = (this.fpsFrames * 1000) / this.fpsAcc;
-      this.fpsText.setText(`FPS ${fps.toFixed(0)}`);
+      this.fpsText.setText(`FPS ${fps.toFixed(0)}  Q${qualityLevel()}  DPR ${getDpr()}`);
       this.fpsText.setColor(fps >= 55 ? '#7CFC00' : fps >= 40 ? COLORS.accentText : '#ff5a4f');
       this.fpsAcc = 0;
       this.fpsFrames = 0;

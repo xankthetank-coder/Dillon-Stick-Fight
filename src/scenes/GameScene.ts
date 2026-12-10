@@ -19,6 +19,7 @@ import { commitRun } from '../stats/lifetime';
 import { GameAudio } from '../audio/gameAudio';
 import { SoundIndicators, type IndicatorKind } from '../render/soundIndicators';
 import { vibrate } from '../input/haptics';
+import { FpsMonitor, qualityLevel, stepDownQuality } from '../render/quality';
 import { killCharacter } from '../sim/combat';
 import { createRoundWorld, type RoundRules } from '../sim/round';
 import type { PlayerCommand, World } from '../sim/world';
@@ -60,6 +61,7 @@ export class GameScene extends Phaser.Scene {
   private gameAudio!: GameAudio;
   private indicators!: SoundIndicators;
   private hitstop = 0;
+  private fpsMonitor = new FpsMonitor();
   private frameLights: Array<{ x: number; y: number; radius: number; intensity: number }> = [];
 
   constructor() {
@@ -102,6 +104,7 @@ export class GameScene extends Phaser.Scene {
     this.indicators = new SoundIndicators(this, this.uiLayer);
     this.gameAudio = new GameAudio(this.world);
     this.hitstop = 0;
+    this.fpsMonitor = new FpsMonitor();
     this.events.on('pause', () => this.gameAudio.stopAll());
     this.hud = new Hud(this, this.uiLayer, {
       onPause: () => this.inputs.queuePause(),
@@ -316,6 +319,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const realDt = Math.min(deltaMs / 1000, 1 / 20);
+    if (this.rules.phase === 'fight' && !this.endAction && this.fpsMonitor.sample(deltaMs / 1000) && stepDownQuality()) {
+      this.fog.resize(); // lower fog resolution now; a lower render resolution waits for the next menu screen
+      console.info(`[quality] stepped down to level ${qualityLevel()}`);
+    }
     let scale = debugFlags.slowMo ? 0.3 : 1;
     if (this.endAction) {
       this.slowMo -= realDt;

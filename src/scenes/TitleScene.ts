@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { applyPendingResolution } from '../render/quality';
 import { GAME_TITLE } from '../config/game';
 import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/ui';
 import { getDpr, safeAreaGamePx } from '../render/display';
@@ -10,6 +11,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    if (applyPendingResolution()) window.dispatchEvent(new Event('resize')); // auto-quality DPR change
     const { width: w, height: h } = this.scale;
     const safe = safeAreaGamePx();
     this.cameras.main.setBackgroundColor(COLORS.bg);

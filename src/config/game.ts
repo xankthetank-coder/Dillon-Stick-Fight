@@ -13,8 +13,13 @@ export const DISPLAY = {
   /** How far (world px) the camera leans toward the aim direction. */
   cameraLookAhead: 110,
   cameraLerp: 0.14,
-  /** Darkness render texture resolution relative to the canvas (lower = faster, softer edges). */
-  fogResolution: 0.5,
+  /**
+   * Darkness render texture resolution in fog pixels per CSS pixel (lower = faster, softer edges). It's
+   * relative to CSS pixels, not device pixels, so high-DPR phones don't pay 4x for a soft-edged layer.
+   */
+  fogResolution: 0.6,
+  /** Never render the fog at more than this fraction of the canvas resolution. */
+  maxFogResolution: 0.5,
   /** Memory (fog of war) texture resolution relative to world pixels. */
   memoryResolution: 0.25,
   unexploredDarkness: 0.97,
@@ -22,6 +27,26 @@ export const DISPLAY = {
   /** Baked map texture resolution multiplier (clamped so it never exceeds maxTextureSize). */
   mapTextureScale: 1.5,
   maxTextureSize: 4096,
+} as const;
+
+/**
+ * Automatic quality: if the game runs below `minFps` for `sustainSeconds` during a fight, step down one
+ * level. Level 1 lowers fog resolution and particle counts; level 2 also lowers the render resolution
+ * (applied between rounds so the HUD can re-layout). Only ever steps down, and resets on reload.
+ */
+export const PERF = {
+  minFps: 48,
+  sustainSeconds: 4,
+  /** Ignore the first seconds of a round (texture uploads, warm-up). */
+  warmupSeconds: 2.5,
+  fogScale: [1, 0.7, 0.6],
+  particleScale: [1, 0.6, 0.5],
+  /** Device-pixel-ratio cap per level. */
+  dprCap: [2, 2, 1.5],
+  /** Fog-of-war memory is repainted every N frames. */
+  memoryEvery: [2, 3, 4],
+  /** Turn off WebGL MSAA at this DPR and above (jaggies are invisible on dense screens). */
+  noMsaaFromDpr: 2,
 } as const;
 
 export const PLAYER = {

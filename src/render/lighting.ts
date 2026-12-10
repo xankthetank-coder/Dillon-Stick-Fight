@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { DISPLAY } from '../config/game';
+import { DISPLAY, PERF } from '../config/game';
+import { getDpr } from './display';
+import { qualityLevel } from './quality';
 import type { GameMap } from '../maps/loader';
 import type { Vec2 } from '../sim/vec';
 import type { VisionShape } from '../systems/visibility';
@@ -44,25 +46,41 @@ export class FogRenderer {
     this.lightImg = scene.make.image({ key: 'light' }, false);
     const { w, h } = this.fogSize();
     this.dark = scene.add.renderTexture(0, 0, w, h).setOrigin(0, 0);
-    this.dark.setScale(1 / DISPLAY.fogResolution);
+    this.dark.setScale(1 / this.fr);
     uiLayer.add(this.dark);
   }
 
+  /** Fog pixels per canvas pixel: CSS-relative, scaled down by the quality level. */
+  private fr = 0.5;
+  private frame = 0;
+  private lastMem = { x: NaN, y: NaN, cx: NaN, cy: NaN };
+
   private fogSize() {
+    this.fr = Math.min(DISPLAY.maxFogResolution, DISPLAY.fogResolution / getDpr()) * PERF.fogScale[qualityLevel()];
     return {
-      w: Math.max(2, Math.ceil(this.scene.scale.width * DISPLAY.fogResolution)),
-      h: Math.max(2, Math.ceil(this.scene.scale.height * DISPLAY.fogResolution)),
+      w: Math.max(2, Math.ceil(this.scene.scale.width * this.fr)),
+      h: Math.max(2, Math.ceil(this.scene.scale.height * this.fr)),
     };
   }
 
   resize() {
     const { w, h } = this.fogSize();
     this.dark.resize(w, h);
-    this.dark.setScale(1 / DISPLAY.fogResolution);
+    this.dark.setScale(1 / this.fr);
   }
 
-  /** Adds the visible region to the fog-of-war memory. */
+  /** Adds the visible region to the fog-of-war memory (throttled; skipped while standing still). */
   remember(vision: VisionShape) {
+    this.frame++;
+    const m = this.lastMem;
+    // The cone's middle vertex moves when the player turns, so origin + that point detect any change of view.
+    const mid = vision.cone[vision.cone.length >> 1] ?? { x: 0, y: 0 };
+    const still = Math.abs(vision.originX - m.x) < 2 && Math.abs(vision.originY - m.y) < 2 && Math.abs(mid.x - m.cx) < 3 && Math.abs(mid.y - m.cy) < 3;
+    if (still || this.frame % PERF.memoryEvery[qualityLevel()] !== 0) return;
+    m.x = vision.originX;
+    m.y = vision.originY;
+    m.cx = mid.x;
+    m.cy = mid.y;
     const g = this.memGfx;
     const mr = DISPLAY.memoryResolution;
     g.clear();
@@ -90,7 +108,7 @@ export class FogRenderer {
   render(cam: Phaser.Cameras.Scene2D.Camera, visions: VisionShape[], lights: readonly LightSource[]) {
     this.dark.setVisible(this.enabled);
     if (!this.enabled) return;
-    const fr = DISPLAY.fogResolution;
+    const fr = this.fr;
     const k = cam.zoom * fr; // world px -> fog px
     const vx = cam.worldView.x;
     const vy = cam.worldView.y;

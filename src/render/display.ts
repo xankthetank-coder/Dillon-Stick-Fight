@@ -1,9 +1,10 @@
 import { DISPLAY } from '../config/game';
+import { qualityDprCap } from './quality';
 
 /** Device pixel ratio, capped for performance. Game pixels = CSS pixels * dpr. */
 export function getDpr(): number {
   if (typeof window === 'undefined') return 1;
-  return Math.min(window.devicePixelRatio || 1, DISPLAY.maxDevicePixelRatio);
+  return Math.min(window.devicePixelRatio || 1, DISPLAY.maxDevicePixelRatio, qualityDprCap());
 }
 
 export interface Insets {

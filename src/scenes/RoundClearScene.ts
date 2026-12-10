@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { applyPendingResolution } from '../render/quality';
 import { weaponDef } from '../config/weapons';
 import { formatTime } from '../render/format';
 import { COLORS, makeButton, px, relayoutOnResize, textStyle } from '../render/ui';
@@ -21,6 +22,7 @@ export class RoundClearScene extends Phaser.Scene {
   }
 
   create(data: RoundClearData) {
+    if (applyPendingResolution()) window.dispatchEvent(new Event('resize')); // auto-quality DPR change
     const { width: w, height: h } = this.scale;
     const safe = safeAreaGamePx();
     const s = data.summary;

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_TITLE } from './config/game';
+import { GAME_TITLE, PERF } from './config/game';
 import { getDpr } from './render/display';
 import { audio, installAudioUnlock } from './audio/engine';
 import { BootScene } from './scenes/BootScene';
@@ -53,7 +53,8 @@ const game = new Phaser.Game({
   height: Math.round(window.innerHeight * dpr),
   scale: { mode: Phaser.Scale.NONE, zoom: 1 / dpr },
   input: { activePointers: 4 },
-  render: { antialias: true, powerPreference: 'high-performance' },
+  // MSAA costs a lot of fill rate on phones and is invisible on dense screens.
+  render: { antialias: true, antialiasGL: dpr < PERF.noMsaaFromDpr, powerPreference: 'high-performance' },
   fps: { target: 60 },
   disableContextMenu: true,
   scene: [BootScene, TitleScene, GameScene, PauseScene, RoundClearScene, GameOverScene, SettingsScene, StatsScene, HighScoresScene, HowToPlayScene],

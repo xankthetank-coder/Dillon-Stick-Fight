@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { PERF } from '../config/game';
+import { qualityLevel } from './quality';
 import type { GameEvent } from '../sim/events';
 import { Pool } from '../sim/pool';
 import { weaponDef } from '../config/weapons';
@@ -167,6 +169,8 @@ export class Effects {
     color: number,
     o: { drag?: number; additive?: boolean; grow?: number; alwaysVisible?: boolean } = {},
   ) {
+    const keep = PERF.particleScale[qualityLevel()];
+    if (keep < 1 && Math.random() > keep) return;
     const p = this.particles.obtain();
     if (!p) return;
     p.x = x;

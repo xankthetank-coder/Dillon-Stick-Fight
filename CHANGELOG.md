@@ -225,3 +225,46 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
   you can't see it.
 - Footsteps of bots within ~320px are audible, which rewards listening without making stealth impossible.
 - Flamethrower hits use a quiet sizzle instead of hit thumps, since the roar loop already carries the sound.
+
+## Milestone 9 — Second house, tuning, performance, docs
+
+- **Birch Lane**: a second, bigger house (10 areas) built around an open-air courtyard.
+  - The courtyard is the risky middle: long sightlines broken up by tall hedges, and the best loot (tier
+    3–4) in the open.
+  - The library's bookcase aisles are built for sneaking. The rest of the house: workshop with a car, gym,
+    bunk room, great room and sunroom.
+  - New furniture: hedges and a weight rack.
+- **Map rotation**: Maple Street for rounds 1–3, Birch Lane for 4–6, and so on (`ROUNDS.mapRotationEvery`).
+- **Map tests**: every map is automatically checked so that every spawn and every room can be reached on foot
+  from the player spawn. This catches a missing doorway.
+- **Rounds 1–10 tuning check**: a headless soak test (`tests/sim/balance.test.ts`) plays full rounds 1, 5 and
+  10 on both houses with the player invincible.
+  - It confirms bots arm up, fight and die at a steady pace (≈13 deaths/min with 3 bots in round 1, ≈30/min
+    with 7–8 bots later) and that no bot gets stuck.
+  - The sim costs ≈0.13ms per tick with 8 bots.
+  - The difficulty curve keeps the spec's numbers:
+
+    | Round | Kill target | Bots | Bot HP | Reaction | Aim error | Bots start with |
+    |---|---|---|---|---|---|---|
+    | 1 | 5 | 3 | 60 | 700ms | 20° | nothing |
+    | 4 | 8 | 6 | 90 | 517ms | 14° | tier 1 (45%) |
+    | 7 | 11 | 8 | 120 | 333ms | 9° | tier 2 (50%) |
+    | 10 | 14 | 8 | 150 | 150ms | 3° | tier 3 (55%) |
+
+- **Mobile performance pass**: profiled the worst case (8 bots, flamethrower, repeated explosions).
+  - The darkness layer now renders relative to CSS pixels instead of device pixels, about 4× fewer fog pixels
+    on DPR-2 phones.
+  - Fog-of-war memory repaints only when the view changes, every 2nd frame at most. Fog CPU time per frame
+    went from ≈1.8ms to ≈0.5ms; all game JS is now ≈1.3ms per frame.
+  - WebGL MSAA is off on DPR ≥ 2 screens, a big fill-rate saving where jaggies aren't visible anyway.
+  - **Automatic quality**: under 48 fps for 4s of fighting steps down one level. First fewer particles and
+    softer fog; then a lower render resolution, applied between rounds so the HUD re-lays out cleanly. The
+    debug overlay shows FPS, quality level and DPR.
+- **README** with controls, rules, project layout, how to add a map, how to add a weapon, and performance
+  notes. How to Play (an illustrated four-card screen) shipped in Milestone 7.
+
+### Decisions
+- Auto quality only ever steps down and resets on reload. A device that struggled once probably will again,
+  and flip-flopping quality mid-fight is worse than either level.
+- No manual graphics setting: auto quality covers it without adding another option to the Settings screen.
+- Gym benches reuse the workbench drawing, a deliberate shortcut, since they read fine at phone zoom.

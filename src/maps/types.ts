@@ -41,7 +41,9 @@ export type FurnitureKind =
   | 'washer'
   | 'workbench'
   | 'plant'
-  | 'crate';
+  | 'crate'
+  | 'hedge'
+  | 'rack';
 
 export interface FurnitureDef {
   kind: FurnitureKind;

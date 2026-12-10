@@ -44,10 +44,38 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+/** Phaser version loaded from the CDN by the artifact build; must match the installed package. */
+const PHASER_CDN = 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js';
+
+/**
+ * The `artifact` build is a self-contained preview for a sandboxed page (no service worker allowed there):
+ * Phaser comes from a pinned CDN script, there is no service worker, and it builds into dist-artifact/.
+ */
+function artifactHtmlPlugin(): Plugin {
+  return {
+    name: 'dsg-artifact-html',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html
+        .replace(
+          '<title>',
+          `<script src="${PHASER_CDN}"></script>\n    <title>`,
+        )
+        .replace(
+          /(<title>[^<]*<\/title>)/,
+          `$1\n    <meta name="claude:search" content="A preview build of a top-down stick-figure brawler played in landscape on phones or with keyboard and mouse. You see only what is inside your vision cone, grab household weapons, and clear rounds of bots in a dark house. Twin-stick action game." />`,
+        )
+        .replace(/\s*<link rel="manifest"[^>]*>/, '');
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [serviceWorkerPlugin()],
+  plugins: mode === 'artifact' ? [artifactHtmlPlugin()] : [serviceWorkerPlugin()],
+  resolve: mode === 'artifact' ? { alias: [{ find: /^phaser$/, replacement: '/src/artifact/phaser-global.ts' }] } : {},
   build: {
+    outDir: mode === 'artifact' ? 'dist-artifact' : 'dist',
     target: 'es2020',
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
@@ -64,4 +92,4 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
   },
-});
+}));

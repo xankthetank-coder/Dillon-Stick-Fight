@@ -4,6 +4,7 @@ import { getDpr } from './render/display';
 import { audio, installAudioUnlock } from './audio/engine';
 import { installErrorScreen, watchContextLoss, webglUsable } from './render/fatal';
 import { installUpdateWatcher } from './render/updateBanner';
+import { installWatchdog } from './render/watchdog';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -101,6 +102,7 @@ window.visualViewport?.addEventListener('resize', scheduleFit);
 game.events.once(Phaser.Core.Events.READY, () => {
   if (game.canvas) watchContextLoss(game.canvas);
 });
+installWatchdog(game, fitToWindow);
 (window as unknown as { __dsgAudio?: unknown }).__dsgAudio = audio(); // for tests/debugging
 
 // No service worker in the artifact preview build (its sandboxed page doesn't allow one).

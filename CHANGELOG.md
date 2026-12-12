@@ -311,3 +311,23 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
 - "Better" is judged by tier, the same scale the spawn system uses for riskier rooms. Within a tier,
   weapons are different rather than better (e.g. shotgun vs. crossbow), so the game doesn't decide for
   you unless yours is nearly empty.
+
+## Black-screen watchdog and diagnostics
+
+- A black screen after rotating was reported again on a Pixel 11 Pro in Brave, with none of the earlier
+  safeguards (Canvas fallback, context-loss recovery, error screen) appearing. Ruled out in testing:
+  WebGL being blocked (the Canvas renderer plays a whole round fine), the update from the previous
+  version, and Phaser pausing on blur. The cause looks device-specific, so the game now diagnoses itself:
+  - **Inline watchdog in `index.html`.** Plain script that runs even if the game's files fail. It records
+    every error, including failed downloads, which the old error screen couldn't see. If the game hasn't
+    started within 8 seconds, it shows a diagnostics panel with Reload and Copy buttons.
+  - **In-game watchdog (`src/render/watchdog.ts`).** Counts drawn frames and checks the canvas fills the
+    window. On a stall, a mis-sized canvas or a lost graphics context, it first repairs (re-fit to the
+    window and wake the frame loop). If that doesn't help within 3 seconds, it opens the panel with
+    renderer, canvas size, frame count, scenes and errors.
+  - Adding `#diag` to the address opens the panel at any time, with numbers that update live.
+- New e2e tests:
+  - normal play never shows the panel;
+  - `#diag` opens it;
+  - a failed game-file download shows the panel naming the file;
+  - a mis-sized canvas and a stopped frame loop are repaired silently.

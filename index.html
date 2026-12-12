@@ -16,6 +16,111 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <title>Dillon's Stick Game</title>
+    <script>
+      // Diagnostics watchdog. Plain inline script on purpose: it runs even if the game's files fail to load,
+      // records errors (including failed downloads), and shows a panel with details instead of a black page.
+      // Open it any time by adding #diag to the address.
+      (function () {
+        var d = (window.__dsgDiag = { errors: [], started: Date.now(), info: null, shown: false });
+        function note(msg) {
+          if (d.errors.length < 25) d.errors.push(new Date().toISOString().slice(11, 19) + ' ' + msg);
+        }
+        d.note = note;
+        window.addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href)) note('failed to load ' + (t.src || t.href));
+            else note('error: ' + (e.message || e.error));
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (e) {
+          note('unhandled rejection: ' + ((e.reason && e.reason.message) || e.reason));
+        });
+        d.portrait = function () {
+          return window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+        };
+        d.report = function (reason) {
+          var lines = [
+            'reason: ' + reason,
+            'seconds since load: ' + Math.round((Date.now() - d.started) / 1000),
+            'window: ' + window.innerWidth + 'x' + window.innerHeight + ' dpr ' + window.devicePixelRatio,
+            'visible: ' + !document.hidden + ', portrait: ' + d.portrait(),
+            'game started: ' + !!window.__dsgReady,
+          ];
+          try {
+            if (d.info) lines = lines.concat(d.info());
+          } catch (err) {
+            lines.push('game info failed: ' + err);
+          }
+          lines.push('browser: ' + navigator.userAgent);
+          lines.push('errors: ' + (d.errors.length ? d.errors.length : 'none'));
+          return lines.concat(d.errors).join('\n');
+        };
+        d.show = function (reason) {
+          if (d.shown) return;
+          d.shown = true;
+          var text = d.report(reason);
+          var el = document.createElement('div');
+          el.id = 'diag';
+          el.style.cssText =
+            'position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;gap:10px;padding:14px;' +
+            'padding-top:max(14px,env(safe-area-inset-top));background:#0b0c10;color:#f4f4f4;font:14px system-ui,sans-serif;';
+          var h = document.createElement('div');
+          h.textContent = 'Diagnostics — please screenshot this and send it';
+          h.style.cssText = 'font-weight:700;font-size:17px;color:#ffd447;';
+          var pre = document.createElement('pre');
+          pre.textContent = text;
+          pre.style.cssText =
+            'flex:1;margin:0;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.4 ui-monospace,monospace;' +
+            'background:#14161c;border:1px solid #333;border-radius:8px;padding:10px;user-select:text;-webkit-user-select:text;';
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:10px;';
+          function btn(label, fn, primary) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.style.cssText =
+              'min-height:48px;padding:0 18px;border:none;border-radius:10px;font:700 16px system-ui,sans-serif;' +
+              (primary ? 'background:#ffd447;color:#14161c;' : 'background:#2a2d38;color:#f4f4f4;');
+            b.addEventListener('click', fn);
+            row.appendChild(b);
+            return b;
+          }
+          btn('Reload', function () { location.reload(); }, true);
+          var copy = btn('Copy', function () {
+            var done = function () { copy.textContent = 'Copied'; };
+            if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+          });
+          // Keep the numbers live while the panel is open.
+          var refresh = window.setInterval(function () {
+            text = d.report(reason);
+            pre.textContent = text;
+          }, 1000);
+          btn('Close', function () {
+            window.clearInterval(refresh);
+            el.remove();
+            d.shown = false;
+            if (location.hash === '#diag') history.replaceState(null, '', location.pathname + location.search);
+          });
+          el.appendChild(h);
+          el.appendChild(pre);
+          el.appendChild(row);
+          document.body.appendChild(el);
+        };
+        // The game never started (e.g. one of its files failed to download).
+        window.setInterval(function () {
+          if (d.shown || document.hidden || window.__dsgReady) return;
+          if (Date.now() - d.started > 8000) d.show('the game did not start within 8 seconds');
+        }, 1000);
+        function fromHash() {
+          if (location.hash === '#diag') d.show('opened with #diag');
+        }
+        window.addEventListener('hashchange', fromHash);
+        document.addEventListener('DOMContentLoaded', fromHash);
+      })();
+    </script>
     <style>
       html,
       body {

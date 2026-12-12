@@ -219,3 +219,15 @@ export const AIM_ASSIST = {
   /** World px. */
   range: 520,
 } as const;
+
+/** Black-screen watchdog (see src/render/watchdog.ts and the inline script in index.html). */
+export const WATCHDOG = {
+  /** Check interval (ms). */
+  intervalMs: 1000,
+  /** No new frame for this long while visible → try to repair, then report. */
+  stallSeconds: 3,
+  /** After a repair attempt, wait this long before showing the diagnostics panel. */
+  healGraceSeconds: 3,
+  /** The canvas must cover at least this fraction of the window in each direction. */
+  minCoverage: 0.9,
+} as const;

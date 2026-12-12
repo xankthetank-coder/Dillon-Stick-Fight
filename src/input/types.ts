@@ -14,8 +14,10 @@ export interface InputFrame {
   swapPressed: boolean;
   /** Edge-triggered pause request. */
   pausePressed: boolean;
+  /** The aim came from the touch right stick (aim assist applies only then). */
+  touchAim: boolean;
 }
 
 export function emptyFrame(): InputFrame {
-  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, aimDistance: 0, attack: false, swapPressed: false, pausePressed: false };
+  return { moveX: 0, moveY: 0, aimX: 0, aimY: 0, aimDistance: 0, attack: false, swapPressed: false, pausePressed: false, touchAim: false };
 }

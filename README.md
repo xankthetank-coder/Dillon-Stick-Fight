@@ -18,8 +18,8 @@ house, from frying pans to flamethrowers, and survive round after round.
 | Aim | Right thumb anywhere on the right half | Mouse |
 | Attack | Push the right stick past its inner ring (auto-attacks while held) | Left click (hold for automatic weapons) |
 | Grenade distance | How far you push the right stick | Distance from you to the cursor |
-| Pick up | Walk over a weapon when your hands are empty | same |
-| Swap weapons | **Swap** button | `E` |
+| Pick up | Walk over a weapon: automatic when your hands are empty or it's a better weapon | same |
+| Swap to a weaker weapon | **Swap** button | `E` |
 | Pause | ‖ button (top right) | `Esc` / `P` |
 | Debug overlay | Three-finger tap | `` ` `` (backtick) |
 

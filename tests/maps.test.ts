@@ -3,9 +3,10 @@ import { MAPS } from '../src/maps';
 import { loadMap } from '../src/maps/loader';
 import { isCircleFree } from '../src/systems/collision';
 import { PLAYER } from '../src/config/game';
-import { getNavGrid } from '../src/systems/navgrid';
+import { NavGrid, getNavGrid } from '../src/systems/navgrid';
 import { findPath } from '../src/systems/pathfinding';
 import { mapIdForRound } from '../src/config/rounds';
+import { doorBlockage, findDoors } from '../src/maps/doors';
 
 describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (_id, def) => {
   const map = loadMap(def);
@@ -43,6 +44,15 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (_id, def) => {
     const from = def.playerSpawn;
     for (const s of [...def.botSpawns, ...def.weaponSpawns, ...def.healthSpawns]) {
       expect(findPath(nav, from.x, from.y, s.x, s.y), `${s.x},${s.y}`).not.toBeNull();
+    }
+  });
+
+  it('every doorway is wide enough to walk through directly (no furniture in the way)', () => {
+    const doors = findDoors(def);
+    expect(doors.length).toBeGreaterThanOrEqual(def.rooms.length - 1);
+    const grid = new NavGrid(map, 8, R + 1);
+    for (const d of doors) {
+      expect(doorBlockage(map, d, R, grid), `${d.a} -> ${d.b} at ${Math.round(d.x)},${Math.round(d.y)}`).toBeNull();
     }
   });
 

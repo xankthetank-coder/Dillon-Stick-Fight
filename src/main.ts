@@ -3,6 +3,7 @@ import { GAME_TITLE, PERF } from './config/game';
 import { getDpr } from './render/display';
 import { audio, installAudioUnlock } from './audio/engine';
 import { installErrorScreen, watchContextLoss, webglUsable } from './render/fatal';
+import { installUpdateWatcher } from './render/updateBanner';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PauseScene } from './scenes/PauseScene';
@@ -61,6 +62,8 @@ const game = new Phaser.Game({
   render: { antialias: true, antialiasGL: dpr < PERF.noMsaaFromDpr, powerPreference: 'high-performance' },
   fps: { target: 60 },
   disableContextMenu: true,
+  // A sandboxed preview frame refuses programmatic focus; a tap on the game focuses it anyway.
+  autoFocus: import.meta.env.MODE !== 'artifact',
   scene: [BootScene, TitleScene, GameScene, PauseScene, RoundClearScene, GameOverScene, SettingsScene, StatsScene, HighScoresScene, HowToPlayScene],
 });
 
@@ -100,10 +103,23 @@ game.events.once(Phaser.Core.Events.READY, () => {
 });
 (window as unknown as { __dsgAudio?: unknown }).__dsgAudio = audio(); // for tests/debugging
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// No service worker in the artifact preview build (its sandboxed page doesn't allow one).
+if (import.meta.env.PROD && import.meta.env.MODE !== 'artifact' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
+    // Some sandboxed or insecure contexts throw on access instead of rejecting; offline support is optional.
+    try {
+      registerServiceWorker();
+    } catch {
+      /* ignore */
+    }
+  });
+}
+
+function registerServiceWorker() {
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((reg) => installUpdateWatcher(reg, () => game.scene.getScenes(true).map((s) => s.scene.key)))
+    .catch(() => {
       /* offline support is best-effort */
     });
-  });
 }

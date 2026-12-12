@@ -117,7 +117,7 @@ export const house1: MapDef = {
     { kind: 'tub', rect: rect(1360, 590, 68, 170), blocksVision: false },
     { kind: 'toilet', rect: rect(1176, 790, 44, 56), blocksVision: false },
     { kind: 'cabinet', rect: rect(1176, 592, 60, 40), blocksVision: true },
-    { kind: 'sink', rect: rect(1250, 592, 56, 36), blocksVision: false },
+    { kind: 'sink', rect: rect(1176, 650, 36, 56), blocksVision: false }, // west wall, clear of the hallway door
     // Guest bedroom
     { kind: 'bed', rect: rect(1250, 1110, 150, 150), blocksVision: false, color: 0xb05050 },
     { kind: 'wardrobe', rect: rect(1176, 876, 96, 44), blocksVision: true },

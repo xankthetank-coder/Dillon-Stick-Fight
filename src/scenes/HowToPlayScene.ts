@@ -55,7 +55,7 @@ export class HowToPlayScene extends Phaser.Scene {
       ],
       [
         'Grab weapons',
-        'Walk over a weapon to pick it up. Holding one? Tap Swap (or E). Riskier rooms hold better gear. Health kits give +40.',
+        'Walk over a weapon to grab it; better ones swap in by themselves. Want a weaker one? Tap Swap (or E). Riskier rooms hold better gear. Health kits give +40.',
         (g, cx, cy, s) => this.drawWeapons(cx, cy, s, g),
       ],
       [

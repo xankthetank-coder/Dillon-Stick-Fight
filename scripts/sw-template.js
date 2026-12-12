@@ -2,11 +2,27 @@
 const CACHE = 'dsg-__CACHE_VERSION__';
 const PRECACHE = __PRECACHE_FILES__;
 
+// Build files under assets/ have a content hash in their name, so a file with the same name never changes.
+const IMMUTABLE = /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.[a-z0-9]+$/;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE.map(async (path) => {
+            const url = new URL(path, self.registration.scope).href;
+            // Reuse unchanged hashed files from the previous version's cache (e.g. the Phaser bundle),
+            // so an update only downloads what actually changed.
+            if (IMMUTABLE.test(url)) {
+              const old = await caches.match(url);
+              if (old) return cache.put(url, old);
+            }
+            return cache.add(new Request(url, { cache: 'reload' }));
+          }),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });

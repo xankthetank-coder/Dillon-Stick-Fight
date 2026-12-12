@@ -111,7 +111,8 @@ export const NAV = {
   /** Navigation grid cell size (world px). */
   cellSize: 16,
   /** Clearance radius used when marking cells walkable (a little under the body radius). */
-  clearance: 14,
+  /** Must be at least the character radius, or paths go through gaps nobody fits through. */
+  clearance: 16,
   /** A* gives up after expanding this many nodes. */
   maxExpansions: 12000,
 } as const;
@@ -186,4 +187,35 @@ export const SOUND_INDICATORS = {
   /** Inset from the screen edge, CSS px. */
   edgeInset: 34,
   colors: { attack: 0xff5a4f, shot: 0xffa53a, pickup: 0xffd447, explosion: 0xff8a3a, step: 0xcfd6e6 } as Record<string, number>,
+} as const;
+
+/** Checking for new deployed versions (service worker updates). */
+export const UPDATES = {
+  /** How often an open tab asks the server for a newer version. */
+  checkEveryMinutes: 30,
+  /** While a fight is on, the "update ready" banner waits; re-check this often (ms). */
+  retryMs: 2000,
+  /** Scenes during which the banner is held back (it would cover the HUD and a refresh ends the run). */
+  quietScenes: ['Game', 'Pause'] as string[],
+} as const;
+
+/** First-run help in round 1: an arrow to the nearest weapon and a tip, until the first pickup. */
+export const HINTS = {
+  /** Only for players with fewer completed/abandoned runs than this (lifetime stats). */
+  maxLifetimeRuns: 3,
+  /** Seconds into round 1 before the hint appears (let players look around first). */
+  delay: 3,
+  /** Distance of the orbiting arrow from the player's centre (world px; inside the awareness circle). */
+  arrowDistance: 40,
+  color: 0xffd447,
+} as const;
+
+/** Touch-only aim assist: the right stick's aim bends gently toward a visible enemy near the aim line. */
+export const AIM_ASSIST = {
+  /** Enemies within this angle of the stick direction are candidates. */
+  maxAngleDeg: 14,
+  /** Fraction of the angle gap closed toward the target; fades to 0 at the edge of the cone. */
+  strength: 0.55,
+  /** World px. */
+  range: 520,
 } as const;

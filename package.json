@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:artifact": "tsc --noEmit && vite build --mode artifact"
   },
   "dependencies": {
     "phaser": "^3.90.0"

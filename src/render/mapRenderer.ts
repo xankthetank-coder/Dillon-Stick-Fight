@@ -330,6 +330,54 @@ function drawFurniture(g: G, f: FurnitureDef, rng: Rng) {
       }
       return; // rounded outline instead of the square "tall" outline
     }
+    case 'bench': {
+      // Weight bench seen from above: padded seat on a steel frame, barbell with plates across the head end.
+      // Drawn in local (along, across) coordinates so it works in either orientation.
+      const L = horizontal ? r.w : r.h;
+      const W = horizontal ? r.h : r.w;
+      const rectAt = (u: number, v: number, lu: number, lv: number) =>
+        horizontal ? { x: r.x + u, y: r.y + v, w: lu, h: lv } : { x: r.x + v, y: r.y + u, w: lv, h: lu };
+      const at = (u: number, v: number) => (horizontal ? { x: r.x + u, y: r.y + v } : { x: r.x + v, y: r.y + u });
+      // shadow + frame
+      g.fillStyle(0x000000, 0.22);
+      const sh = rectAt(4, W * 0.22 + 3, L * 0.78, W * 0.56);
+      g.fillRect(sh.x + 2, sh.y, sh.w, sh.h);
+      const frame = rectAt(2, W * 0.42, L * 0.78, W * 0.16);
+      g.fillStyle(0x3a3d42, 1);
+      g.fillRect(frame.x, frame.y, frame.w, frame.h);
+      // feet
+      g.fillStyle(0x2a2c30, 1);
+      for (const u of [4, L * 0.7]) {
+        const foot = rectAt(u, W * 0.2, 6, W * 0.6);
+        g.fillRect(foot.x, foot.y, foot.w, foot.h);
+      }
+      // padded seat with stitching
+      const pad = rectAt(6, W * 0.2, L * 0.66, W * 0.6);
+      g.fillStyle(f.color ?? 0x8a1f24, 1);
+      g.fillRoundedRect(pad.x, pad.y, pad.w, pad.h, 5);
+      g.lineStyle(1.5, 0x000000, 0.35);
+      g.strokeRoundedRect(pad.x, pad.y, pad.w, pad.h, 5);
+      g.lineStyle(1, 0xffffff, 0.18);
+      const s0 = at(L * 0.3, W * 0.22);
+      const s1 = at(L * 0.3, W * 0.78);
+      g.lineBetween(s0.x, s0.y, s1.x, s1.y);
+      // uprights holding the bar
+      g.fillStyle(0x55595f, 1);
+      for (const v of [W * 0.14, W * 0.78]) {
+        const up = rectAt(L * 0.76, v, 7, W * 0.08);
+        g.fillRect(up.x, up.y, up.w, up.h);
+      }
+      // barbell across the head end + plates
+      const bar = rectAt(L * 0.8, 0, 3, W);
+      g.fillStyle(0xb8bec7, 1);
+      g.fillRect(bar.x, bar.y, bar.w, bar.h);
+      g.fillStyle(0x1c1d20, 1);
+      for (const v of [0, W - 7]) {
+        const plate = rectAt(L * 0.8 - 6, v, 15, 7);
+        g.fillRoundedRect(plate.x, plate.y, plate.w, plate.h, 2);
+      }
+      break;
+    }
     case 'rack': {
       box(g, r, 0x50555c, 0x1a1a1a, 0.9);
       const n = Math.max(2, Math.floor((horizontal ? r.w : r.h) / 34));

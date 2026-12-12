@@ -331,3 +331,23 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
   - `#diag` opens it;
   - a failed game-file download shows the panel naming the file;
   - a mis-sized canvas and a stopped frame loop are repaired silently.
+
+## Doorway check tightened (combined with PR #6)
+
+- A player still found a blocked doorway after the earlier fix: Maple Street's garage ↔ kids room was walled
+  off from the garage by a shelf 22px from the wall (a character is 32px wide). Two fixes were made in
+  parallel and combined:
+  - **PR #6 (layout):**
+    - widened every standard doorway from 72px to 88px;
+    - moved the garage shelf and kids-room wardrobe, plus crowding furniture in Birch Lane (courtyard plant,
+      den chair, sunroom cabinet);
+    - moved the gym ↔ bunk room doorway east;
+    - added a 4px-grid doorway test with a double-size body and a flood-fill reachability test.
+  - **This change (doorway finder):**
+    - Doors are found from the gaps in the walls, so a room nested inside another (the closet) is checked
+      too. Before, only rooms drawn side by side were.
+    - Standing spots must be clearly on each side of the wall; a spot inside the doorway itself no longer
+      counts.
+    - A character must be able to walk straight through the middle of each doorway, checked with the real
+      body plus 4px, while the path through uses #6's double-size body.
+- Every doorway in both houses passes all of these checks.

@@ -2,6 +2,7 @@ import type { GameMap } from './loader';
 import type { MapDef, Rect } from './types';
 import { NavGrid } from '../systems/navgrid';
 import { findPath } from '../systems/pathfinding';
+import { isCircleFree } from '../systems/collision';
 import type { Vec2 } from '../sim/vec';
 
 /** A doorway: an opening in the wall line between two rooms. */
@@ -18,48 +19,47 @@ export interface Door {
   ny: number;
 }
 
-const inside = (r: Rect, x: number, y: number) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-
 /**
- * Finds every doorway in a map from its data: where two rooms share an edge, the stretches of that edge not
- * covered by a wall are openings. Pure; used by the map tests to check each doorway is usable.
+ * Finds every doorway in a map from its wall data: walls built with hWall/vWall are runs of 16px-thick
+ * rectangles along a line, and each gap between consecutive pieces of the same line is an opening. This
+ * catches every door however the rooms are drawn (including a room nested inside another). Pure; used by
+ * the map tests to check each doorway is usable.
  */
-export function findDoors(def: MapDef, minWidth = 24): Door[] {
+export function findDoors(def: MapDef, minWidth = 24, maxWidth = 260): Door[] {
   const doors: Door[] = [];
-  const walled = (x: number, y: number) => def.walls.some((w) => inside(w, x, y));
-  const scan = (a: string, b: string, fixed: number, lo: number, hi: number, vertical: boolean, nx: number, ny: number) => {
-    let start = -1;
-    for (let t = lo; t <= hi + 2; t += 2) {
-      const open = t <= hi && !(vertical ? walled(fixed, t) : walled(t, fixed));
-      if (open && start < 0) start = t;
-      if (!open && start >= 0) {
-        const w = t - start;
-        if (w >= minWidth) {
-          const c = (start + t - 2) / 2;
-          doors.push(vertical ? { a, b, x: fixed, y: c, width: w, nx, ny } : { a, b, x: c, y: fixed, width: w, nx, ny });
-        }
-        start = -1;
-      }
+  const roomName = (x: number, y: number) => {
+    // The smallest room containing the point (a nested room such as a closet wins over its parent).
+    let best: { name: string; area: number } | null = null;
+    for (const r of def.rooms) {
+      const q = r.rect;
+      if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h && (!best || q.w * q.h < best.area)) best = { name: r.name, area: q.w * q.h };
     }
+    return best ? best.name : 'outside';
   };
-  const rs = def.rooms;
-  for (let i = 0; i < rs.length; i++) {
-    for (let j = 0; j < rs.length; j++) {
-      if (i === j) continue;
-      const A = rs[i].rect;
-      const B = rs[j].rect;
-      // A's right edge touches B's left edge -> vertical shared boundary.
-      if (Math.abs(A.x + A.w - B.x) < 1) {
-        const lo = Math.max(A.y, B.y) + 8;
-        const hi = Math.min(A.y + A.h, B.y + B.h) - 8;
-        if (hi > lo) scan(rs[i].name, rs[j].name, B.x, lo, hi, true, 1, 0);
-      }
-      // A's bottom edge touches B's top edge -> horizontal shared boundary.
-      if (Math.abs(A.y + A.h - B.y) < 1) {
-        const lo = Math.max(A.x, B.x) + 8;
-        const hi = Math.min(A.x + A.w, B.x + B.w) - 8;
-        if (hi > lo) scan(rs[i].name, rs[j].name, B.y, lo, hi, false, 0, 1);
-      }
+  const lines = new Map<string, Rect[]>();
+  for (const w of def.walls) {
+    const horizontal = w.w > w.h;
+    const key = horizontal ? `h:${w.y}:${w.h}` : `v:${w.x}:${w.w}`;
+    const list = lines.get(key) ?? [];
+    list.push(w);
+    lines.set(key, list);
+  }
+  for (const [key, list] of lines) {
+    const horizontal = key.startsWith('h');
+    list.sort((p, q) => (horizontal ? p.x - q.x : p.y - q.y));
+    for (let i = 0; i + 1 < list.length; i++) {
+      const a = list[i];
+      const b = list[i + 1];
+      const gapStart = horizontal ? a.x + a.w : a.y + a.h;
+      const gapEnd = horizontal ? b.x : b.y;
+      const width = gapEnd - gapStart;
+      if (width < minWidth || width > maxWidth) continue;
+      const mid = (gapStart + gapEnd) / 2;
+      const x = horizontal ? mid : a.x + a.w / 2;
+      const y = horizontal ? a.y + a.h / 2 : mid;
+      const nx = horizontal ? 0 : 1;
+      const ny = horizontal ? 1 : 0;
+      doors.push({ a: roomName(x - nx * 30, y - ny * 30), b: roomName(x + nx * 30, y + ny * 30), x, y, width, nx, ny });
     }
   }
   return doors;
@@ -70,15 +70,36 @@ export function findDoors(def: MapDef, minWidth = 24): Door[] {
  * Plans a path on a fine grid built for that radius between points just inside each room; the door counts as
  * usable if such a path exists and is short. Returns null when usable, else a reason.
  */
-export function doorBlockage(map: GameMap, door: Door, radius: number, grid?: NavGrid): string | null {
+export function doorBlockage(
+  map: GameMap,
+  door: Door,
+  radius: number,
+  grid?: NavGrid,
+  opts: { straightRadius?: number } = {},
+): string | null {
   const g = grid ?? new NavGrid(map, 8, radius + 1);
+  // A standing spot must be clearly on its own side of the wall: past the wall face (half of the 16px wall)
+  // by at least a body radius. Otherwise a spot inside the doorway itself could "pass" a blocked door.
+  const clear = 8 + radius + 2;
   const side = (dir: number): Vec2 | null => {
-    for (const d of [40, 56, 72, 96]) {
+    for (const d of [40, 56, 72, 96, 128]) {
       const p = g.nearestWalkable(door.x + door.nx * d * dir, door.y + door.ny * d * dir, 3);
-      if (p) return p;
+      if (!p) continue;
+      const along = ((p.x - door.x) * door.nx + (p.y - door.y) * door.ny) * dir;
+      if (along >= clear) return p;
     }
     return null;
   };
+  // Walking straight through the middle of the doorway must work, so furniture can't crowd the opening.
+  // `straightRadius` lets a caller demand a roomy path (radius) while checking the straight walk with a
+  // more realistic body: a wide opening with a table well inside the room is fine to walk through.
+  const sr = opts.straightRadius ?? radius;
+  const reach = 8 + sr + 14;
+  for (let t = -reach; t <= reach; t += 4) {
+    if (!isCircleFree(map, door.x + door.nx * t, door.y + door.ny * t, sr)) {
+      return `can't walk straight through the middle (blocked ${Math.abs(Math.round(t))}px ${t < 0 ? `into ${door.a}` : `into ${door.b}`})`;
+    }
+  }
   const from = side(-1);
   const to = side(1);
   if (!from || !to) return `no room to stand next to the doorway on the ${from ? door.b : door.a} side`;

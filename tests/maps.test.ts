@@ -56,7 +56,8 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (_id, def) => {
     const grid = new NavGrid(map, 4, roomy + 1);
     for (const d of doors) {
       expect(d.width, `${d.a} -> ${d.b} width`).toBeGreaterThanOrEqual(84);
-      expect(doorBlockage(map, d, roomy, grid), `${d.a} -> ${d.b} at ${Math.round(d.x)},${Math.round(d.y)}`).toBeNull();
+      // Roomy path through (double-size body), and a straight walk through the middle with the real body + 4px.
+      expect(doorBlockage(map, d, roomy, grid, { straightRadius: R + 4 }), `${d.a} -> ${d.b} at ${Math.round(d.x)},${Math.round(d.y)}`).toBeNull();
     }
   });
 

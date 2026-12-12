@@ -351,3 +351,10 @@ All notable changes to Dillon's Stick Game, one entry per milestone.
     - A character must be able to walk straight through the middle of each doorway, checked with the real
       body plus 4px, while the path through uses #6's double-size body.
 - Every doorway in both houses passes all of these checks.
+
+## Grenade launcher damage toned down
+
+- A grenade no longer one-shots a full-health character. Peak blast damage dropped from 95 to 55, so a direct
+  hit takes about half health (~50) and the edge of the blast about 14. Blast radius, knockback and ammo are
+  unchanged, and the blast still hurts the shooter.
+- New test: a direct hit and a point-blank blast both leave a full-health target alive at 40-60 HP.

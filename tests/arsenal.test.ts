@@ -60,7 +60,22 @@ describe('grenade launcher', () => {
     const d = world.addDummy(p.x + 120, p.y);
     launchGrenade(world, p, p.x + 20, p.y, 0, 400);
     run(world, 0.4);
-    expect(d.hp).toBeLessThan(40);
+    expect(d.hp).toBeLessThan(60);
+  });
+
+  it('a direct hit takes about half health, not a one-shot KO', () => {
+    const { world, p } = setup();
+    const d = world.addDummy(p.x + 120, p.y);
+    launchGrenade(world, p, p.x + 20, p.y, 0, 400);
+    run(world, 0.4);
+    expect(d.alive).toBe(true);
+    expect(d.hp).toBeGreaterThanOrEqual(40);
+    expect(d.hp).toBeLessThanOrEqual(60);
+    // Even point-blank (blast centred on the target) it can't KO from full health.
+    const d2 = world.addDummy(p.x + 300, p.y + 200);
+    explode(world, d2.x, d2.y, p, 'grenadeLauncher', 2);
+    expect(d2.alive).toBe(true);
+    expect(d2.hp).toBeGreaterThanOrEqual(40);
   });
 
   it('area damage falls off, hurts the user, and walls block it', () => {

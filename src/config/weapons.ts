@@ -359,7 +359,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     tier: 4,
     type: 'special',
     hold: 'heavy',
-    damage: 95,
+    // A direct hit takes about half of a full-health player's HP (~50); the blast edge does ~14.
+    damage: 55,
     range: 460,
     cooldown: 0.9,
     knockback: 720,

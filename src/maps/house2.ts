@@ -107,7 +107,7 @@ export const house2: MapDef = {
     { kind: 'table', rect: rect(930, 600, 140, 80), blocksVision: false, color: 0xd0d0c8 },
     { kind: 'chair', rect: rect(880, 615, 44, 44), blocksVision: false, color: 0xd0d0c8 },
     { kind: 'chair', rect: rect(1076, 615, 44, 44), blocksVision: false, color: 0xd0d0c8 },
-    { kind: 'plant', rect: rect(540, 440, 44, 44), blocksVision: false },
+    { kind: 'plant', rect: rect(880, 436, 44, 44), blocksVision: false },
     { kind: 'plant', rect: rect(1416, 796, 44, 44), blocksVision: false },
     // Gym
     { kind: 'bench', rect: rect(100, 660, 180, 44), blocksVision: false },
@@ -123,9 +123,9 @@ export const house2: MapDef = {
     { kind: 'bookcase', rect: rect(1800, 740, 40, 160), blocksVision: true },
     { kind: 'chair', rect: rect(1910, 680, 60, 60), blocksVision: false, color: 0x6b2f2f },
     // Bunk room
-    { kind: 'bed', rect: rect(30, 980, 100, 180), blocksVision: false, color: 0xd6a04f },
-    { kind: 'bed', rect: rect(170, 980, 100, 180), blocksVision: false, color: 0x4fa0d6 },
-    { kind: 'bed', rect: rect(30, 1150, 180, 100), blocksVision: false, color: 0x8fd64f },
+    { kind: 'bed', rect: rect(20, 980, 96, 180), blocksVision: false, color: 0xd6a04f },
+    { kind: 'bed', rect: rect(176, 980, 100, 180), blocksVision: false, color: 0x4fa0d6 }, // aisle lined up with the gym door
+    { kind: 'bed', rect: rect(30, 1170, 180, 100), blocksVision: false, color: 0x8fd64f },
     { kind: 'wardrobe', rect: rect(400, 970, 100, 50), blocksVision: true },
     { kind: 'dresser', rect: rect(320, 1290, 120, 44), blocksVision: false },
     // Great room
@@ -144,7 +144,7 @@ export const house2: MapDef = {
     { kind: 'table', rect: rect(1680, 1120, 120, 120), blocksVision: false, color: 0xf0f0f0 },
     { kind: 'chair', rect: rect(1620, 1150, 50, 50), blocksVision: false },
     { kind: 'chair', rect: rect(1810, 1150, 50, 50), blocksVision: false },
-    { kind: 'cabinet', rect: rect(1500, 970, 44, 120), blocksVision: true },
+    { kind: 'cabinet', rect: rect(1500, 968, 44, 84), blocksVision: true }, // shorter, clear of the great-room door
   ],
   playerSpawn: { x: 1000, y: 1000 },
   botSpawns: [

@@ -47,12 +47,58 @@ describe.each(MAPS.map((m) => [m.id, m] as const))('map %s', (_id, def) => {
     }
   });
 
-  it('every doorway is wide enough to walk through directly (no furniture in the way)', () => {
+  // A fine 4px grid: on an 8px grid a gap narrower than the body could slip between cell centres and pass.
+  // Doorways must take a body twice the player's radius, so walking through never needs lining up.
+  it('every doorway is wide enough to walk through directly with room to spare (no furniture in the way)', () => {
     const doors = findDoors(def);
     expect(doors.length).toBeGreaterThanOrEqual(def.rooms.length - 1);
-    const grid = new NavGrid(map, 8, R + 1);
+    const roomy = R * 2;
+    const grid = new NavGrid(map, 4, roomy + 1);
     for (const d of doors) {
-      expect(doorBlockage(map, d, R, grid), `${d.a} -> ${d.b} at ${Math.round(d.x)},${Math.round(d.y)}`).toBeNull();
+      expect(d.width, `${d.a} -> ${d.b} width`).toBeGreaterThanOrEqual(84);
+      expect(doorBlockage(map, d, roomy, grid), `${d.a} -> ${d.b} at ${Math.round(d.x)},${Math.round(d.y)}`).toBeNull();
+    }
+  });
+
+  it('every room and spawn is reachable with half a body of clearance to spare (no tight squeezes)', () => {
+    const g = new NavGrid(map, 4, R * 1.5);
+    const start = g.nearestWalkable(def.playerSpawn.x, def.playerSpawn.y, 6);
+    expect(start).not.toBeNull();
+    // Flood fill (A* has an expansion cap that a 4px grid can hit on a long route).
+    const seen = new Uint8Array(g.cols * g.rows);
+    const [c0, r0] = g.cellOf(start!.x, start!.y);
+    const stack = [g.index(c0, r0)];
+    seen[stack[0]] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      const c = i % g.cols;
+      const r = (i - c) / g.cols;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = g.index(c + dc, r + dr);
+        if (g.isWalkableCell(c + dc, r + dr) && !seen[n]) {
+          seen[n] = 1;
+          stack.push(n);
+        }
+      }
+    }
+    const reached = (x: number, y: number) => {
+      const [c, r] = g.cellOf(x, y);
+      return seen[g.index(c, r)] === 1;
+    };
+    const fr = [0.5, 0.3, 0.7, 0.2, 0.8];
+    for (const room of def.rooms) {
+      const ok = fr.some((fx) =>
+        fr.some((fy) => {
+          const x = room.rect.x + room.rect.w * fx;
+          const y = room.rect.y + room.rect.h * fy;
+          return map.roomAt(x, y) === room && reached(x, y);
+        }),
+      );
+      expect(ok, room.name).toBe(true);
+    }
+    for (const s of [...def.botSpawns, ...def.weaponSpawns, ...def.healthSpawns]) {
+      const p = g.nearestWalkable(s.x, s.y, 3);
+      expect(p !== null && reached(p.x, p.y), `${s.x},${s.y}`).toBe(true);
     }
   });
 

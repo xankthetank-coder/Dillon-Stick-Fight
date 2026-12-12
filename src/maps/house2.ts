@@ -11,11 +11,11 @@ import type { MapDef } from './types';
  *  |          D       Courtyard      D           |
  *  +---D------+   (hedges, patio)    | Library   |
  *  | Gym      D                      D (aisles)  |
- *  +--D-------+-----DD--------DD-----+------D----+
+ *  +------D---+-----DD--------DD-----+------D----+
  *  | Bunk     D      Great Room      D Sunroom   |
  *  +----------+----------------------+-----------+
  */
-const D = 72;
+const D = 88;
 
 export const house2: MapDef = {
   id: 'house2',
@@ -65,7 +65,7 @@ export const house2: MapDef = {
     ...vWall(1080, 8, 420, [[300, 100]]),
     // Workshop | Gym, Gym | Bunk
     ...hWall(568, 8, 520, [[300, D]]),
-    ...hWall(952, 8, 520, [[140, D]]),
+    ...hWall(952, 8, 520, [[410, D]]), // between the gym crate and the rack, clear of the bunk beds
     // Courtyard | Great Room (two wide patio doors)
     ...hWall(860, 520, 1480, [
       [760, 120],
@@ -91,7 +91,7 @@ export const house2: MapDef = {
     // Den
     { kind: 'couch', rect: rect(1150, 210, 220, 70), blocksVision: false, color: 0x3d5a7a },
     { kind: 'tv', rect: rect(1170, 24, 180, 30), blocksVision: false },
-    { kind: 'chair', rect: rect(1390, 120, 66, 66), blocksVision: false, color: 0x3d5a7a },
+    { kind: 'chair', rect: rect(1390, 60, 66, 66), blocksVision: false, color: 0x3d5a7a }, // clear of the office doorway
     { kind: 'bookcase', rect: rect(1096, 24, 40, 150), blocksVision: true },
     // Office
     { kind: 'desk', rect: rect(1600, 150, 160, 70), blocksVision: false },
@@ -107,7 +107,7 @@ export const house2: MapDef = {
     { kind: 'table', rect: rect(930, 600, 140, 80), blocksVision: false, color: 0xd0d0c8 },
     { kind: 'chair', rect: rect(880, 615, 44, 44), blocksVision: false, color: 0xd0d0c8 },
     { kind: 'chair', rect: rect(1076, 615, 44, 44), blocksVision: false, color: 0xd0d0c8 },
-    { kind: 'plant', rect: rect(540, 440, 44, 44), blocksVision: false },
+    { kind: 'plant', rect: rect(860, 436, 44, 44), blocksVision: false }, // clear of the workshop doorway
     { kind: 'plant', rect: rect(1416, 796, 44, 44), blocksVision: false },
     // Gym
     { kind: 'bench', rect: rect(100, 660, 180, 44), blocksVision: false },
@@ -126,7 +126,7 @@ export const house2: MapDef = {
     { kind: 'bed', rect: rect(30, 980, 100, 180), blocksVision: false, color: 0xd6a04f },
     { kind: 'bed', rect: rect(170, 980, 100, 180), blocksVision: false, color: 0x4fa0d6 },
     { kind: 'bed', rect: rect(30, 1150, 180, 100), blocksVision: false, color: 0x8fd64f },
-    { kind: 'wardrobe', rect: rect(400, 970, 100, 50), blocksVision: true },
+    { kind: 'wardrobe', rect: rect(456, 1220, 50, 100), blocksVision: true },
     { kind: 'dresser', rect: rect(320, 1290, 120, 44), blocksVision: false },
     // Great room
     { kind: 'couch', rect: rect(700, 1080, 240, 70), blocksVision: false, color: 0x5a6e3d },
@@ -144,7 +144,7 @@ export const house2: MapDef = {
     { kind: 'table', rect: rect(1680, 1120, 120, 120), blocksVision: false, color: 0xf0f0f0 },
     { kind: 'chair', rect: rect(1620, 1150, 50, 50), blocksVision: false },
     { kind: 'chair', rect: rect(1810, 1150, 50, 50), blocksVision: false },
-    { kind: 'cabinet', rect: rect(1500, 970, 44, 120), blocksVision: true },
+    { kind: 'cabinet', rect: rect(1580, 968, 120, 44), blocksVision: true }, // clear of the great room doorway
   ],
   playerSpawn: { x: 1000, y: 1000 },
   botSpawns: [

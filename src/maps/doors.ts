@@ -70,7 +70,13 @@ export function findDoors(def: MapDef, minWidth = 24, maxWidth = 260): Door[] {
  * Plans a path on a fine grid built for that radius between points just inside each room; the door counts as
  * usable if such a path exists and is short. Returns null when usable, else a reason.
  */
-export function doorBlockage(map: GameMap, door: Door, radius: number, grid?: NavGrid): string | null {
+export function doorBlockage(
+  map: GameMap,
+  door: Door,
+  radius: number,
+  grid?: NavGrid,
+  opts: { straightRadius?: number } = {},
+): string | null {
   const g = grid ?? new NavGrid(map, 8, radius + 1);
   // A standing spot must be clearly on its own side of the wall: past the wall face (half of the 16px wall)
   // by at least a body radius. Otherwise a spot inside the doorway itself could "pass" a blocked door.
@@ -85,8 +91,12 @@ export function doorBlockage(map: GameMap, door: Door, radius: number, grid?: Na
     return null;
   };
   // Walking straight through the middle of the doorway must work, so furniture can't crowd the opening.
-  for (let t = -(clear + 12); t <= clear + 12; t += 4) {
-    if (!isCircleFree(map, door.x + door.nx * t, door.y + door.ny * t, radius)) {
+  // `straightRadius` lets a caller demand a roomy path (radius) while checking the straight walk with a
+  // more realistic body: a wide opening with a table well inside the room is fine to walk through.
+  const sr = opts.straightRadius ?? radius;
+  const reach = 8 + sr + 14;
+  for (let t = -reach; t <= reach; t += 4) {
+    if (!isCircleFree(map, door.x + door.nx * t, door.y + door.ny * t, sr)) {
       return `can't walk straight through the middle (blocked ${Math.abs(Math.round(t))}px ${t < 0 ? `into ${door.a}` : `into ${door.b}`})`;
     }
   }

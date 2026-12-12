@@ -14,7 +14,7 @@ import type { MapDef } from './types';
  *  |         D          D Bed2 D       +-Closet|
  *  +---------+----------+-----+--------+-------+
  */
-const D = 72;
+const D = 88;
 
 export const house1: MapDef = {
   id: 'house1',
@@ -80,7 +80,7 @@ export const house1: MapDef = {
     { kind: 'car', rect: rect(110, 120, 160, 300), blocksVision: true, color: 0x3d6fb6 },
     { kind: 'workbench', rect: rect(420, 20, 120, 50), blocksVision: false },
     { kind: 'shelf', rect: rect(20, 540, 40, 160), blocksVision: true },
-    { kind: 'shelf', rect: rect(300, 650, 140, 40), blocksVision: true },
+    { kind: 'shelf', rect: rect(130, 664, 140, 40), blocksVision: true }, // west of the kids room doorway, not in front of it
     { kind: 'crate', rect: rect(380, 420, 60, 60), blocksVision: false },
     // Kitchen
     { kind: 'counter', rect: rect(580, 20, 300, 44), blocksVision: false },
@@ -102,7 +102,7 @@ export const house1: MapDef = {
     { kind: 'plant', rect: rect(1110, 466, 36, 36), blocksVision: false },
     // Kids room
     { kind: 'bed', rect: rect(30, 750, 110, 190), blocksVision: false, color: 0x4f7fd6 },
-    { kind: 'wardrobe', rect: rect(430, 740, 110, 50), blocksVision: true },
+    { kind: 'wardrobe', rect: rect(160, 736, 110, 50), blocksVision: true }, // beside the bed, clear of the garage doorway
     { kind: 'bookcase', rect: rect(20, 1050, 40, 140), blocksVision: true },
     { kind: 'desk', rect: rect(280, 1200, 140, 56), blocksVision: false },
     { kind: 'crate', rect: rect(250, 900, 50, 50), blocksVision: false },
